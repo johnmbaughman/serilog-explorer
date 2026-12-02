@@ -15,6 +15,7 @@ This document records the agreed scope and provides the implementation plan. Cre
 | UI styling | Material Design in XAML Toolkit |
 | Application diagnostics | Serilog with a rolling file sink |
 | Tests | xUnit and Moq |
+| UI tests | FlaUI.UIA3 in a separate Windows UI test project |
 | Input | Plain-text files using the exact template below |
 | Loading | One file at a time, snapshot loading with manual refresh |
 | Initial scale | Files of a few MB |
@@ -138,6 +139,7 @@ src/
   SerilogExplorer.Core/        # Entry models, parser, filtering, view models
 tests/
   SerilogExplorer.Tests/       # xUnit tests and portable fixtures
+  SerilogExplorer.UiTests/     # FlaUI tests of the running WPF application
 ```
 
 Names are the initial implementation convention. Keep the structure small; do not add database/provider layers or plugin infrastructure for future possibilities.
@@ -177,6 +179,7 @@ Start with the requested frameworks and packages needed to use them:
 - Serilog, Serilog.Sinks.File, and Serilog.Settings.Configuration.
 - The minimal configuration packages needed to load the application logging configuration.
 - xUnit, the compatible test SDK/runner integration, and Moq.
+- FlaUI.UIA3 for process-based Windows UI tests, kept in the UI test project.
 
 Resolve exact versions and package identifiers against the .NET 10 toolchain during implementation. Avoid adding hosting, messaging, persistence, or extensibility packages without a current need.
 
@@ -238,7 +241,13 @@ No-match searches, an empty file, and file-picker cancellation are normal outcom
 - Verify keyboard navigation, readable theme styling, copyable details, and useful empty/error/warning states.
 - Open the application's active diagnostic file and confirm snapshot loading completes while logging continues.
 
-Automated WPF UI testing is not required for the initial milestone; parser, filtering, loading, and view-model tests plus a manual UI smoke check provide the initial proof.
+### Automated UI verification with FlaUI
+
+Use a separate `SerilogExplorer.UiTests` project with FlaUI.UIA3 to test the running WPF application. Run on an unlocked, interactive Windows desktop and serialize UI scenarios. Use stable automation IDs for application controls, bounded waits for readiness, and explicit cleanup of only test-owned processes.
+
+The foundation scenarios verify the initial shell and normal exit, plus the startup error dialog and nonzero exit when configuration is malformed. Run failure scenarios against a temporary application copy rather than editing the user's configuration. Save best-effort window screenshots and automation details for successful and failed scenarios, with failure text and reported artifact paths for diagnosis. Capture failures must not hide the original test failure.
+
+Extend successful-path and failure-path UI coverage as later viewer stages add observable behavior. Keep parser, filtering, loading, and view-model tests as the primary focused checks; use FlaUI for integration through the real window. Screenshots support visual review and diagnosis, without claiming pixel-comparison coverage.
 
 ## Implementation stages
 
@@ -253,6 +262,7 @@ Stage 1 completed on 2026-12-01:
 - Release build passed with zero warnings and errors; all 10 tests passed, covering logging output, configuration failures, invalid paths, directory failure, retry, file release, initial view-model state, and a WPF theme/binding/window smoke check.
 - The focused WPF smoke test requires the test project to target Windows and reference the application. The core library remains independent of WPF.
 - Manual visual inspection was unavailable because the Computer Use helper could not connect. The application was launched successfully and its normal shutdown was verified from the diagnostic log; visual appearance remains unverified.
+- Follow-up: added FlaUI.UIA3 startup/shutdown and malformed-configuration UI scenarios, including screenshot and automation diagnostics, to support inspection without the Computer Use helper.
 - Serilog sink failures after initialization retain Serilog's default best-effort semantics; startup configuration and directory failures are reported explicitly. No durable logging guarantee is claimed.
 - Build, run, test, and log-location instructions are in `README.md`. Parsing and file-viewing features remain in later stages.
 
@@ -298,6 +308,6 @@ The first milestone is complete when:
 - Arbitrary structured-property extraction and property-query languages.
 - Regex search, advanced query syntax, and export workflows.
 - Very large file indexing and disk-backed browsing.
-- Installer, publishing pipeline, and automated UI test infrastructure.
+- Installer and publishing pipeline.
 
 The initial design should keep parsing independent of file loading and presentation so later work has clear ownership. It should not build abstractions or infrastructure for these deferred features in advance.

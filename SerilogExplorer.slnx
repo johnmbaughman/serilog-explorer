@@ -5,5 +5,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SerilogExplorer.Tests/SerilogExplorer.Tests.csproj" />
+    <Project Path="tests/SerilogExplorer.UiTests/SerilogExplorer.UiTests.csproj" />
   </Folder>
 </Solution>

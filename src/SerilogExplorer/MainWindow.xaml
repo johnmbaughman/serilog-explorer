@@ -11,13 +11,16 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock Text="{Binding Title}" FontSize="28" FontWeight="SemiBold" />
+        <TextBlock AutomationProperties.AutomationId="ApplicationHeading"
+                   Text="{Binding Title}" FontSize="28" FontWeight="SemiBold" />
         <materialDesign:Card Grid.Row="1" Margin="0,24,0,24" Padding="32" VerticalAlignment="Center">
             <StackPanel>
                 <TextBlock Text="A clearer view of your logs" FontSize="22" Margin="0,0,0,12" />
-                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" FontSize="16" />
+                <TextBlock AutomationProperties.AutomationId="EmptyStateDescription"
+                           Text="{Binding Description}" TextWrapping="Wrap" FontSize="16" />
             </StackPanel>
         </materialDesign:Card>
-        <TextBlock Grid.Row="2" Text="{Binding Status}" FontSize="14" />
+        <TextBlock Grid.Row="2" AutomationProperties.AutomationId="ViewerStatus"
+                   Text="{Binding Status}" FontSize="14" />
     </Grid>
 </Window>
