@@ -1,0 +1,303 @@
+# Serilog Explorer — Initial Start Plan
+
+## Purpose
+
+Build a basic working Windows desktop viewer for plain-text Serilog log files. The first release opens one file as a snapshot, lets users browse and filter entries, and shows the complete text of a selected entry.
+
+This document records the agreed scope and provides the implementation plan. Creating this plan does not start application implementation.
+
+## Confirmed decisions
+
+| Area | Decision |
+| --- | --- |
+| Platform | C#, .NET 10, WPF |
+| MVVM | CommunityToolkit.Mvvm |
+| UI styling | Material Design in XAML Toolkit |
+| Application diagnostics | Serilog with a rolling file sink |
+| Tests | xUnit and Moq |
+| Input | Plain-text files using the exact template below |
+| Loading | One file at a time, snapshot loading with manual refresh |
+| Initial scale | Files of a few MB |
+| First milestone | A working viewer with tests |
+| Unrecognized content | Preserve it for inspection and report parsing warnings |
+| Dogfooding | The application writes diagnostic logs using the supported template and can open those logs |
+
+Additional packages may be introduced when a concrete implementation need requires them. Select compatible stable versions when implementation begins.
+
+## Reference and sample decision
+
+[serilog-ui](https://github.com/serilog-contrib/serilog-ui) is a reference for log browsing, filtering, and entry inspection. This application will use native WPF views and will not access databases in the first release.
+
+The supplied sample was inspected at:
+
+```text
+C:\Personal\Files\source\repos\Terminal.Gui.Xtui\src\Examples\XTUICatalog\bin\Debug\net10.0\logs\XTUICatalog20260603.log
+```
+
+Its entries use a different timestamp, level, and separator format from the supplied configuration. The agreed decision is to implement the configuration template below. The supplied file is not a supported-format acceptance fixture. Application-generated logs and small synthetic fixtures will exercise the supported format.
+
+## Supported log format
+
+```text
+[{Timestamp:yyyy/MM/dd HH:mm:ss} {Level}] : {SourceContext} : {Message:lj} {NewLine}{Exception}{NewLine}
+```
+
+Example:
+
+```text
+[2026/12/01 22:15:30 Information] : SerilogExplorer.MainViewModel : Opened log file example.log
+
+[2026/12/01 22:15:31 Error] : SerilogExplorer.LogFileLoader : Could not open log file example.log
+System.IO.IOException: Example failure.
+   at Example.Method()
+
+```
+
+The application will configure its file sink with this exact template and daily rolling. Its own file name and location will be application-specific, rather than copying the original application's `MaiBookmarks-.log` path.
+
+### Format constraints
+
+- Timestamps have second precision and no timezone or UTC offset. Display and filter them as written; do not infer a timezone or convert them to UTC.
+- Levels use the full Serilog names: Verbose, Debug, Information, Warning, Error, and Fatal.
+- Source context may be empty. Colons and separator-like text in messages must remain intact.
+- Properties supplied by enrichers are individually available only when the output template actually writes them. Do not reconstruct structured properties from ordinary message text.
+- Multiline messages and exceptions have no explicit boundary between them. Preserve the full entry without claiming an exact message/exception split.
+- A continuation line that exactly resembles a valid entry header is inherently ambiguous in this plain-text format. Document this limitation rather than attempting speculative reconstruction.
+
+## First-release user workflow
+
+1. Launch the application and see an empty viewer with an Open action.
+2. Choose a supported log file through the Windows file picker.
+3. Load a snapshot asynchronously while the window remains responsive.
+4. Browse entries in file order in a grid showing timestamp, level, and message preview.
+5. Select an entry to inspect its source context, complete multiline content, original text, and source line location.
+6. Filter by selected levels, date/time bounds, and text search.
+7. See matching and total entry counts, plus any parsing warning summary.
+8. Refresh explicitly to replace the displayed snapshot with a newly read snapshot.
+
+Opening a file is read-only. Loading must not modify, truncate, or exclusively lock the source file.
+
+## Viewer behavior
+
+### Main window
+
+- Open and Refresh actions.
+- Current file path and loading status.
+- Level selection, optional start and end date/time bounds, text search, and a clear-filters action.
+- A virtualized entry grid with timestamp, level, and message preview.
+- A resizable details area with selectable, copyable plain text.
+- Matching/total entry counts and visible parsing warnings.
+- Keyboard access to controls, readable contrast, and meaningful accessible labels. Level identification must remain understandable without relying only on color.
+
+Material Design in XAML supplies the visual theme and control styling. Detailed syntax coloring and special stack-trace presentation are deferred.
+
+### Filtering rules
+
+- With no filters, show all parsed entries in original file order.
+- Level filtering selects exact levels rather than a minimum threshold.
+- Date/time bounds are optional and inclusive.
+- Reject an invalid date/time range with a visible validation message.
+- Search uses a case-insensitive literal substring match across the complete original entry, including source context and multiline content.
+- Combine active filters using AND.
+- Filtering does not change or discard the loaded snapshot.
+- Unrecognized content remains inspectable through the warning/details presentation even when it has no usable timestamp or level.
+
+### Loading and failure behavior
+
+- Read and parse away from the UI thread; publish UI state on the appropriate thread.
+- Keep Open and Refresh operations serialized so an older load cannot overwrite a newer result.
+- Permit reading a file that another process is writing where file-sharing permissions allow it.
+- Bound each read to a snapshot boundary captured at load start so continuous appends cannot extend the operation indefinitely.
+- If a file changes, is truncated, or is replaced during loading, handle the condition explicitly and preserve any retained content with an appropriate warning. Snapshot loading does not promise an atomic view of a concurrently modified file.
+- Use UTF-8 as the default with BOM recognition; preserve Unicode and report decoding problems rather than silently losing content. Additional encoding selection is deferred.
+- Present useful errors for missing files, denied access, and other I/O failures.
+- Keep the previously loaded snapshot if a subsequent Open or Refresh fails, and make clear which file remains displayed.
+- Handle empty files and files with no recognizable entries as valid results with an explanatory empty state or warning.
+
+## Parsing design and invariants
+
+Use a parser dedicated to the agreed template. Do not implement arbitrary template interpretation or automatic format detection.
+
+1. Recognize a header only when its timestamp, known level, and fixed separators are valid.
+2. Start a new entry at each recognized header.
+3. Attach following lines to that entry until the next recognized header or end of snapshot.
+4. Preserve continuation lines, blank lines, whitespace, and original entry text for inspection. Generate grid previews separately from the preserved content.
+5. Retain content before the first recognized entry as unrecognized content.
+6. Preserve suspicious or malformed header-like lines and report warnings without silently dropping them. Continuation placement is best effort because the format cannot distinguish every malformed header from message text.
+7. Record source line locations for parsed entries and warnings.
+8. Parse timestamps using the specified format and culture-independent rules.
+
+The parser returns entries and diagnostics. It does not display dialogs, write application logs for each parsed line, or depend on WPF controls. Reading the application's own log must not create an unbounded feedback loop of diagnostic entries.
+
+## Proposed solution structure
+
+```text
+SerilogExplorer.slnx
+src/
+  SerilogExplorer/             # WPF application and platform integration
+  SerilogExplorer.Core/        # Entry models, parser, filtering, view models
+tests/
+  SerilogExplorer.Tests/       # xUnit tests and portable fixtures
+```
+
+Names are the initial implementation convention. Keep the structure small; do not add database/provider layers or plugin infrastructure for future possibilities.
+
+### Responsibilities
+
+| Component | Owns |
+| --- | --- |
+| WPF application | Startup/shutdown, theme resources, views, file picker, UI-thread integration, diagnostic logging configuration |
+| Core library | Parsed entry and diagnostic models, fixed-format parsing, filter behavior, UI-independent view-model state and commands |
+| File-loading component | Shared read access, snapshot boundaries, decoding, asynchronous loading, I/O error propagation |
+| Tests | Parser and filter behavior, view-model state transitions, real temporary-file loading checks |
+
+Place file-loading logic with the library where practical, keeping Windows dialogs in the WPF application. Use constructor injection at meaningful external boundaries. Introduce interfaces where they enable necessary platform separation or dependency control in tests; avoid an interface for every class.
+
+CommunityToolkit.Mvvm supplies observable state and commands. Keep business and parsing logic out of view code-behind. Limited code-behind for view-specific behavior is acceptable.
+
+## Application logging and dogfooding
+
+- Configure Serilog from application configuration with the agreed template and daily rolling files in a user-writable application log directory.
+- Include source context in the application's log events.
+- Log useful lifecycle and operation summaries, including startup, file-load completion, and failures.
+- Keep the logging destination independent of the selected input file. Selecting a file must never redirect application logging into it.
+- Flush and dispose logging on orderly shutdown.
+- Read the application's current log through shared file access and a fixed snapshot boundary.
+- Refresh explicitly to see later events. Loading and viewing must not repeatedly log individual displayed entries.
+- Use the actual Serilog formatter in a focused compatibility test so application output and parser expectations stay aligned.
+
+The supplied enrichment configuration is context for the originating application. Additional enrichers are not required for the first viewer because their properties are not emitted individually by this template.
+
+## Dependencies
+
+Start with the requested frameworks and packages needed to use them:
+
+- CommunityToolkit.Mvvm.
+- MaterialDesignThemes and any required toolkit dependencies.
+- Serilog, Serilog.Sinks.File, and Serilog.Settings.Configuration.
+- The minimal configuration packages needed to load the application logging configuration.
+- xUnit, the compatible test SDK/runner integration, and Moq.
+
+Resolve exact versions and package identifiers against the .NET 10 toolchain during implementation. Avoid adding hosting, messaging, persistence, or extensibility packages without a current need.
+
+## Test strategy
+
+Successful-path and failure-path tests are both required for each implemented behavior with a meaningful failure mode. A failure-path test passes when the application handles the failure correctly; it is not an intentionally failing test. Assert the error or warning, preserved data, state cleanup, and recovery where applicable, rather than only asserting that an exception occurred.
+
+### Parser tests
+
+- All six supported levels and exact timestamp parsing.
+- Source context present or empty; separator-like text in messages.
+- Single-line messages, multiline messages, exceptions, and blank lines.
+- Unicode text, supported line endings, and a missing final newline.
+- Empty input, unrecognized leading content, malformed timestamps, unknown levels, and malformed header-like lines.
+- Complete content preservation and accurate source line locations.
+- Compatibility with output generated by Serilog using the configured template, including an exception event.
+
+### Filter tests
+
+- No filters, individual levels, and multiple selected levels.
+- Inclusive date/time boundaries and invalid range validation.
+- Case-insensitive search in message, source context, and multiline content.
+- Combined filters and clearing filters.
+- Stable file order and correct matching/total counts.
+
+### Loading and view-model tests
+
+- Successful Open and Refresh, empty results, and parsing warnings.
+- Loading and command availability state transitions.
+- File-picker cancellation leaves the current snapshot unchanged.
+- Failed loads preserve the previous snapshot and show the relevant error.
+- Serialized operations prevent stale results from replacing current state.
+- Temporary-file tests for shared reads, snapshot boundaries, encoding, and practical I/O failure cases.
+
+Use Moq for meaningful dependencies such as file selection or controlled loading results. Test the parser with real input text and test file behavior with temporary files rather than mocking the implementation under test.
+
+### Required failure-path coverage
+
+| Area | Failure scenarios | Required assertions |
+| --- | --- | --- |
+| Parsing | Invalid or impossible timestamps, unknown levels, missing separators, malformed header-like lines, wholly unrecognized input | No silent content loss; retained text and source locations remain inspectable; appropriate warnings; subsequent valid entries still parse |
+| Decoding | Invalid UTF-8 sequences and incomplete encoded characters at the snapshot boundary | Decoding problems are reported; original file remains unchanged; no silent replacement of invalid content; prior successful snapshot remains available if decoding aborts the load |
+| File access | Missing or deleted file, access denied, incompatible sharing lock, read failure | Useful error identifying the failed operation; no source-file modification; previous successful snapshot and its file identity remain displayed |
+| Concurrent file changes | Append, truncation, or replacement during a read | Read respects the captured boundary; detected inconsistencies produce the defined error or warning; no hang or silent content loss |
+| Date/time input | Invalid date/time text and start later than end | Visible validation; no unhandled exception; correcting the input restores normal filtering |
+| Async command state | Open or Refresh fails after loading begins; repeated commands arrive during a load | Busy state always clears; command availability recovers; serialized operations cannot publish stale results |
+| Recovery | A failed Open or Refresh followed by a successful retry | Retry succeeds; stale error state clears; displayed path, entries, selection, and counts are consistent |
+
+For every loading failure, verify disposal of acquired file resources and that a subsequent operation can proceed. Use deterministic controlled dependencies for failures that cannot be reproduced reliably with real files, such as access denial or a mid-read exception; retain real temporary-file integration coverage for actual file semantics. Avoid timing-dependent sleeps and assumptions about machine permissions.
+
+No-match searches, an empty file, and file-picker cancellation are normal outcomes, not failures. Test them separately from error handling. Add focused regression tests for defects discovered during implementation.
+
+### Manual verification
+
+- Build and run on Windows using the .NET 10 WPF toolchain.
+- Open an application-generated log and verify rows and full details.
+- Exercise search, level selection, date/time bounds, clear filters, and Refresh.
+- Load a representative file of a few MB and confirm the window remains responsive and the grid scrolls smoothly.
+- Verify keyboard navigation, readable theme styling, copyable details, and useful empty/error/warning states.
+- Open the application's active diagnostic file and confirm snapshot loading completes while logging continues.
+
+Automated WPF UI testing is not required for the initial milestone; parser, filtering, loading, and view-model tests plus a manual UI smoke check provide the initial proof.
+
+## Implementation stages
+
+### Stage 1 — Runnable foundation
+
+Create the solution, application, core library, and test project. Establish project references, compatible packages, MVVM wiring, Material Design resources, application configuration, and Serilog startup/shutdown. Verify that the application launches, writes a supported-format log, and the test project runs.
+
+Stage 1 completed on 2026-12-01:
+
+- Created the .NET 10 solution, WPF shell, core library, and xUnit test project with the requested frameworks and Moq available for future dependency tests.
+- Configured daily rolling, shared diagnostic files under `%LOCALAPPDATA%\SerilogExplorer\logs` using the exact agreed template; verified application startup and orderly shutdown entries.
+- Release build passed with zero warnings and errors; all 10 tests passed, covering logging output, configuration failures, invalid paths, directory failure, retry, file release, initial view-model state, and a WPF theme/binding/window smoke check.
+- The focused WPF smoke test requires the test project to target Windows and reference the application. The core library remains independent of WPF.
+- Manual visual inspection was unavailable because the Computer Use helper could not connect. The application was launched successfully and its normal shutdown was verified from the diagnostic log; visual appearance remains unverified.
+- Serilog sink failures after initialization retain Serilog's default best-effort semantics; startup configuration and directory failures are reported explicitly. No durable logging guarantee is claimed.
+- Build, run, test, and log-location instructions are in `README.md`. Parsing and file-viewing features remain in later stages.
+
+### Stage 2 — Parsing and snapshot loading
+
+Implement entry/diagnostic models, the fixed-format parser, and asynchronous snapshot reading. Add successful-path and failure-path parser and file-loading tests, plus formatter-compatibility tests, before connecting the UI.
+
+### Stage 3 — Working viewer
+
+Connect Open and Refresh to view-model state. Add the virtualized grid, details pane, file/status display, warning presentation, and error handling. Verify the complete path using the application's own log.
+
+### Stage 4 — Filters and counts
+
+Add exact-level selection, inclusive date/time filtering, literal text search, clear filters, and counts. Verify filter combinations, invalid input, view-model behavior, and recovery after failures.
+
+### Stage 5 — Acceptance verification
+
+Run the focused automated suite and Windows UI smoke checks. Exercise representative few-MB files and active-log snapshot reading. Document how to build, run, test, find application logs, and use the supported format. Record any remaining known limitations.
+
+## Acceptance criteria
+
+The first milestone is complete when:
+
+- The solution builds with .NET 10 and the WPF application launches on Windows.
+- The application writes rolling diagnostic logs using the exact supported template.
+- A user can open one supported log file and manually refresh its snapshot.
+- Timestamp, level, and message previews are correct, with complete raw and multiline content available in details.
+- Unrecognized content remains inspectable, with visible warnings and source locations.
+- Level, date/time, and text filters work individually and together, with correct counts.
+- File loading and browsing remain responsive for representative files of a few MB.
+- Opening a file does not modify it or prevent normal logging through an exclusive lock.
+- Load failures produce useful messages and preserve the previous successful snapshot.
+- The application can inspect its own active log without an unbounded logging feedback loop.
+- Required successful-path and failure-path xUnit tests pass, including data preservation, resource cleanup, and successful retry after loading failures; manual WPF smoke checks are recorded.
+
+## Deferred work
+
+- Live following, automatic refresh, and rolling-file handoff.
+- Syntax highlighting and specialized stack-trace formatting.
+- Additional text templates, format detection, JSON, and CLEF.
+- Database access and other remote log sources.
+- Multiple open files, merged timelines, and tabs.
+- Arbitrary structured-property extraction and property-query languages.
+- Regex search, advanced query syntax, and export workflows.
+- Very large file indexing and disk-backed browsing.
+- Installer, publishing pipeline, and automated UI test infrastructure.
+
+The initial design should keep parsing independent of file loading and presentation so later work has clear ownership. It should not build abstractions or infrastructure for these deferred features in advance.

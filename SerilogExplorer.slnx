@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SerilogExplorer.Core/SerilogExplorer.Core.csproj" />
+    <Project Path="src/SerilogExplorer/SerilogExplorer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SerilogExplorer.Tests/SerilogExplorer.Tests.csproj" />
+  </Folder>
+</Solution>
