@@ -1,0 +1,209 @@
+using System.IO;
+using Moq;
+using Serilog;
+using Serilog.Events;
+using SerilogExplorer.Core;
+
+namespace SerilogExplorer.Tests;
+
+public sealed class FilterViewModelTests
+{
+    [Fact]
+    public async Task FilteringUpdatesCountsAndNotificationsWithoutChangingSnapshot()
+    {
+        var snapshot = FilterTestData.Snapshot();
+        using var model = Create((_, _) => Task.FromResult(snapshot));
+        await model.OpenCommand.ExecuteAsync(null);
+        var changes = new List<string?>();
+        model.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+
+        model.SearchText = "needle";
+
+        Assert.Same(snapshot, model.Snapshot);
+        Assert.Equal(6, model.TotalEntryCount);
+        Assert.Equal(1, model.MatchingEntryCount);
+        Assert.Equal("Entries: 1 / 6 | Warnings: 0", model.Status);
+        Assert.Same(snapshot.Content.Entries[0], Assert.Single(model.VisibleEntries));
+        Assert.Equal(model.VisibleEntries[0], model.SelectedEntry);
+        Assert.Contains(nameof(model.VisibleEntries), changes);
+        Assert.Contains(nameof(model.Status), changes);
+        Assert.Contains(nameof(model.MatchingEntryCount), changes);
+    }
+
+    [Fact]
+    public async Task SelectionIsPreservedWhileVisibleAndClearedWhenNothingMatches()
+    {
+        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        await model.OpenCommand.ExecuteAsync(null);
+        model.SelectedEntry = model.Entries[2];
+        var selected = model.SelectedEntry;
+
+        model.SearchText = "service.api";
+        Assert.Same(selected, model.SelectedEntry);
+        Assert.Equal(2, model.MatchingEntryCount);
+        model.SearchText = "beta";
+        Assert.Equal(LogEventLevel.Warning, model.SelectedEntry?.Level);
+        model.SearchText = "no match";
+        Assert.Null(model.SelectedEntry);
+        Assert.False(model.HasEntries);
+        Assert.Equal("No entries match the current filters.", model.Description);
+        Assert.Equal(6, model.TotalEntryCount);
+        Assert.Equal(0, model.MatchingEntryCount);
+        Assert.Empty(model.FilterError);
+    }
+
+    [Fact]
+    public async Task LevelsBoundsAndSearchCombineAndClearRestoresAllControlsAndRows()
+    {
+        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        await model.OpenCommand.ExecuteAsync(null);
+        foreach (var level in model.Levels)
+        {
+            level.IsSelected = level.Level is LogEventLevel.Information or LogEventLevel.Error;
+        }
+
+        model.StartText = "2026/12/02 10:00:02";
+        model.EndText = "2026/12/02 10:00:03";
+        model.SearchText = "alpha";
+        Assert.Equal(LogEventLevel.Information, Assert.Single(model.VisibleEntries).Level);
+        model.EndText = "invalid";
+        Assert.NotEmpty(model.FilterError);
+
+        model.ClearFiltersCommand.Execute(null);
+
+        Assert.All(model.Levels, level => Assert.True(level.IsSelected));
+        Assert.Empty(model.StartText);
+        Assert.Empty(model.EndText);
+        Assert.Empty(model.SearchText);
+        Assert.Empty(model.FilterError);
+        Assert.Equal<LogEntry>(model.Entries, model.VisibleEntries);
+        Assert.Equal(6, model.MatchingEntryCount);
+    }
+
+    [Fact]
+    public async Task DeselectingAllLevelsIsAValidZeroMatchFilter()
+    {
+        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        await model.OpenCommand.ExecuteAsync(null);
+        foreach (var level in model.Levels)
+        {
+            level.IsSelected = false;
+        }
+
+        Assert.Empty(model.VisibleEntries);
+        Assert.Null(model.SelectedEntry);
+        Assert.Empty(model.FilterError);
+        model.ClearFiltersCommand.Execute(null);
+        Assert.Equal(6, model.MatchingEntryCount);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvalidInputRetainsLastValidResultsAndCorrectionAppliesCurrentControls(bool reversedRange)
+    {
+        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        await model.OpenCommand.ExecuteAsync(null);
+        model.SearchText = "service.api";
+        model.EndText = "2026/12/02 10:00:03";
+        var previous = model.VisibleEntries;
+
+        model.StartText = reversedRange ? "2026/12/02 10:00:04" : "2026/02/30 00:00:00";
+        model.SearchText = "beta";
+
+        Assert.NotEmpty(model.FilterError);
+        Assert.Contains("last valid", model.FilterError);
+        Assert.Equal<LogEntry>(previous, model.VisibleEntries);
+        Assert.Equal(6, model.TotalEntryCount);
+        model.StartText = "";
+        Assert.Empty(model.FilterError);
+        Assert.Equal(LogEventLevel.Warning, Assert.Single(model.VisibleEntries).Level);
+    }
+
+    [Fact]
+    public async Task FiltersSetBeforeOpenAndChangesDuringLoadingApplyToTheNewSnapshot()
+    {
+        var pending = new TaskCompletionSource<LogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var model = Create((_, _) => pending.Task);
+        model.SearchText = "needle";
+        var operation = model.OpenCommand.ExecuteAsync(null);
+        Assert.True(model.IsBusy);
+        model.SearchText = "beta";
+
+        pending.SetResult(FilterTestData.Snapshot());
+        await operation;
+
+        Assert.Equal(LogEventLevel.Warning, Assert.Single(model.VisibleEntries).Level);
+        Assert.Equal("beta", model.SearchText);
+        Assert.Equal(6, model.TotalEntryCount);
+    }
+
+    [Fact]
+    public async Task RefreshWithInvalidDateUsesLastValidFilterAgainstNewData()
+    {
+        var original = FilterTestData.Snapshot();
+        var updated = FilterTestData.Snapshot(text: FilterTestData.Text
+            + "[2026/12/02 10:00:02 Error] : New.Source : new entry\n");
+        var loads = 0;
+        using var model = Create((_, _) => Task.FromResult(++loads == 1 ? original : updated));
+        await model.OpenCommand.ExecuteAsync(null);
+        model.StartText = "2026/12/02 10:00:02";
+        model.EndText = "2026/12/02 10:00:03";
+        Assert.Equal(3, model.MatchingEntryCount);
+        model.StartText = "2026/12/02 10:00:04";
+
+        await model.RefreshCommand.ExecuteAsync(null);
+
+        Assert.NotEmpty(model.FilterError);
+        Assert.Same(updated, model.Snapshot);
+        Assert.Equal(7, model.TotalEntryCount);
+        Assert.Equal(4, model.MatchingEntryCount);
+        Assert.All(model.VisibleEntries, entry => Assert.Contains(updated.Content.Entries, candidate => ReferenceEquals(entry, candidate)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OpenOrRefreshKeepsFiltersAndFailedReadsKeepTheFilteredView(bool openNew)
+    {
+        var loads = 0;
+        using var model = Create((path, _) => ++loads == 2 ? throw new IOException("Read failed")
+            : Task.FromResult(FilterTestData.Snapshot(path)));
+        await model.OpenCommand.ExecuteAsync(null);
+        model.SearchText = "beta";
+        var selected = model.SelectedEntry;
+        var previous = model.VisibleEntries;
+        var command = openNew ? model.OpenCommand : model.RefreshCommand;
+
+        await command.ExecuteAsync(null);
+
+        Assert.Equal<LogEntry>(previous, model.VisibleEntries);
+        Assert.Same(selected, model.SelectedEntry);
+        Assert.Contains("Read failed", model.ErrorMessage);
+        Assert.Equal("beta", model.SearchText);
+        await command.ExecuteAsync(null);
+        Assert.Empty(model.ErrorMessage);
+        Assert.Equal("beta", model.SearchText);
+        Assert.Equal(LogEventLevel.Warning, Assert.Single(model.VisibleEntries).Level);
+    }
+
+    [Fact]
+    public async Task WarningsAndUnrecognizedContentRemainAvailableWhenNoEntriesMatch()
+    {
+        var snapshot = FilterTestData.Snapshot(text: "unrecognized prefix\n" + FilterTestData.Text);
+        using var model = Create((_, _) => Task.FromResult(snapshot));
+        await model.OpenCommand.ExecuteAsync(null);
+
+        model.SearchText = "no matching entry";
+
+        Assert.Empty(model.VisibleEntries);
+        Assert.Equal(snapshot.Content.Diagnostics, model.Diagnostics);
+        Assert.Single(model.Diagnostics);
+        Assert.Equal("unrecognized prefix\n", model.UnrecognizedText);
+        Assert.Contains("Warnings: 1", model.Status);
+        Assert.Equal(snapshot.Content.OriginalText, model.Snapshot!.Content.OriginalText);
+    }
+
+    private static MainViewModel Create(Func<string, CancellationToken, Task<LogSnapshot>> loader)
+        => new(() => "filter.log", loader, Mock.Of<ILogger>());
+}

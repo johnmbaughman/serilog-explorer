@@ -39,7 +39,7 @@ public sealed class MainViewModelTests
         Assert.Equal("unrecognized\n", viewModel.UnrecognizedText);
         Assert.Single(viewModel.Diagnostics);
         Assert.Contains("Warnings: 1", viewModel.WarningSummary);
-        Assert.Equal("Entries: 2 | Warnings: 1", viewModel.Status);
+        Assert.Equal("Entries: 2 / 2 | Warnings: 1", viewModel.Status);
         Assert.True(viewModel.HasEntries);
         Assert.True(viewModel.RefreshCommand.CanExecute(null));
         Assert.Contains(nameof(viewModel.Entries), changed);
@@ -70,7 +70,7 @@ public sealed class MainViewModelTests
         Assert.Equal(new[] { "first.log", "first.log" }, loads);
         Assert.Same(refreshed, viewModel.Snapshot);
         Assert.Equal(refreshed.Content.Entries[0], viewModel.SelectedEntry);
-        Assert.Equal("Entries: 2 | Warnings: 0", viewModel.Status);
+        Assert.Equal("Entries: 2 / 2 | Warnings: 0", viewModel.Status);
     }
 
     [Theory]
@@ -116,7 +116,7 @@ public sealed class MainViewModelTests
         Assert.Empty(viewModel.ErrorMessage);
         Assert.Empty(viewModel.WarningSummary);
         Assert.Equal(recovered.Content.Entries[0], viewModel.SelectedEntry);
-        Assert.Equal("Entries: 1 | Warnings: 0", viewModel.Status);
+        Assert.Equal("Entries: 1 / 1 | Warnings: 0", viewModel.Status);
     }
 
     [Fact]

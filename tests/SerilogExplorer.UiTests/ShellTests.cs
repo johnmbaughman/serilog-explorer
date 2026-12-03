@@ -44,7 +44,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             File.WriteAllText(path, text);
 
             OpenFile(application, automation, window, path);
-            WaitForStatus(window, "Entries: 2 | Warnings: 2");
+            WaitForStatus(window, "Entries: 2 / 2 | Warnings: 2");
             Assert.Equal(path, FindElement(window, "CurrentFilePath").Name);
             Assert.Contains("Failure details", FindElement(window, "EntryMessage").AsTextBox().Text);
             FindElement(window, "RawEntryTab").AsTabItem().Select();
@@ -61,16 +61,16 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
                 timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
 
             OpenFile(application, automation, window, path: null);
-            WaitForStatus(window, "Entries: 2 | Warnings: 2");
+            WaitForStatus(window, "Entries: 2 / 2 | Warnings: 2");
             Assert.Contains("Second message", FindElement(window, "EntryMessage").AsTextBox().Text);
             File.AppendAllText(path, Entry("Third message"));
             FindElement(window, "RefreshLogFile").AsButton().Invoke();
-            WaitForStatus(window, "Entries: 3 | Warnings: 2");
+            WaitForStatus(window, "Entries: 3 / 3 | Warnings: 2");
 
             File.Delete(path);
             FindElement(window, "RefreshLogFile").AsButton().Invoke();
             WaitForError(window);
-            WaitForStatus(window, "Entries: 3 | Warnings: 2");
+            WaitForStatus(window, "Entries: 3 / 3 | Warnings: 2");
             Assert.Equal(path, FindElement(window, "CurrentFilePath").Name);
             Assert.Contains("First message", FindElement(window, "EntryMessage").AsTextBox().Text);
 
@@ -83,7 +83,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
 
             File.WriteAllText(path, Entry("Recovered after failure"));
             FindElement(window, "RefreshLogFile").AsButton().Invoke();
-            WaitForStatus(window, "Entries: 1 | Warnings: 0");
+            WaitForStatus(window, "Entries: 1 / 1 | Warnings: 0");
             Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("LoadError")));
             Assert.Contains("Recovered after failure", FindElement(window, "EntryMessage").AsTextBox().Text);
         });
@@ -97,12 +97,12 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             var path = Path.Combine(applicationDirectory, "empty.log");
             File.WriteAllText(path, "");
             OpenFile(application, automation, window, path);
-            WaitForStatus(window, "Entries: 0 | Warnings: 0");
+            WaitForStatus(window, "Entries: 0 / 0 | Warnings: 0");
             Assert.Equal("This file is empty.", FindElement(window, "EmptyStateDescription").Name);
 
             File.WriteAllText(path, "Unsupported but retained text");
             FindElement(window, "RefreshLogFile").AsButton().Invoke();
-            WaitForStatus(window, "Entries: 0 | Warnings: 1");
+            WaitForStatus(window, "Entries: 0 / 0 | Warnings: 1");
             Assert.Contains("No supported entries", FindElement(window, "EmptyStateDescription").Name);
             FindElement(window, "UnrecognizedTab").AsTabItem().Select();
             Assert.Equal("Unsupported but retained text", FindElement(window, "UnrecognizedText").AsTextBox().Text);
@@ -118,17 +118,139 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             var path = Path.Combine(applicationDirectory, "large.log");
             File.WriteAllText(path, string.Concat(Enumerable.Range(0, count).Select(index => Entry($"Entry {index} " + new string('x', 700)))));
             OpenFile(application, automation, window, path);
-            WaitForStatus(window, $"Entries: {count:N0} | Warnings: 0");
+            WaitForStatus(window, $"Entries: {count:N0} / {count:N0} | Warnings: 0");
             var grid = FindElement(window, "EntriesGrid");
             Assert.Equal(count, grid.Patterns.Grid.Pattern.RowCount.Value);
             Assert.InRange(grid.FindAllChildren(cf => cf.ByControlType(ControlType.DataItem)).Length, 1, 100);
+            FindElement(window, "SearchText").AsTextBox().Text = "Entry 2999 ";
+            WaitForStatus(window, $"Entries: 1 / {count:N0} | Warnings: 0");
+            Assert.Equal(1, grid.Patterns.Grid.Pattern.RowCount.Value);
+            FindElement(window, "ClearFilters").AsButton().Invoke();
+            WaitForStatus(window, $"Entries: {count:N0} / {count:N0} | Warnings: 0");
             OpenFile(application, automation, window, path: null);
-            WaitForStatus(window, $"Entries: {count:N0} | Warnings: 0");
+            WaitForStatus(window, $"Entries: {count:N0} / {count:N0} | Warnings: 0");
         });
     }
 
     private static string Entry(string message)
         => $"[2026/12/02 01:02:03 Information] : Example.Source : {message} \n\n";
+
+    private const string FilterFixture = "legacy prefix\n"
+        + "[2026/12/02 10:00:03 Error] : Service.API : error alpha\nSystem.Exception: NEEDLE\n   at Demo.Method()\n\n"
+        + "[2026/12/02 10:00:02 Information] : Service.API : info alpha [.*]\n\n"
+        + "[2026/12/02 10:00:01 Warning] : Worker.Beta : beta\n\n"
+        + "[2026/12/02 10:00:02 Debug] : Worker : alpha debug\n\n";
+
+    [Fact]
+    public void FiltersCombinePreserveSelectionAndKeepWarningsInspectable()
+    {
+        RunScenario(nameof(FiltersCombinePreserveSelectionAndKeepWarningsInspectable), false, (application, automation, window) =>
+        {
+            var path = Path.Combine(applicationDirectory, "filters.log");
+            File.WriteAllText(path, FilterFixture);
+            OpenFile(application, automation, window, path);
+            WaitForStatus(window, "Entries: 4 / 4 | Warnings: 1");
+            FindElement(window, "EntriesGrid").AsGrid().Rows[1].Select();
+            FindElement(window, "SearchText").AsTextBox().Text = "service.api";
+            WaitForStatus(window, "Entries: 2 / 4 | Warnings: 1");
+            Assert.Contains("info alpha", FindElement(window, "EntryMessage").AsTextBox().Text);
+
+            foreach (var level in new[] { "Verbose", "Debug", "Warning", "Fatal" })
+            {
+                FindElement(window, "Level" + level).AsCheckBox().IsChecked = false;
+            }
+
+            FindElement(window, "StartTime").AsTextBox().Text = "2026/12/02 10:00:02";
+            FindElement(window, "EndTime").AsTextBox().Text = "2026/12/02 10:00:03";
+            FindElement(window, "SearchText").AsTextBox().Text = "NEEDLE";
+            WaitForStatus(window, "Entries: 1 / 4 | Warnings: 1");
+            Assert.Contains("NEEDLE", FindElement(window, "EntryMessage").AsTextBox().Text);
+            FindElement(window, "StartTime").AsTextBox().Text = "2026/12/02 10:00:03";
+            WaitForStatus(window, "Entries: 1 / 4 | Warnings: 1");
+
+            FindElement(window, "StartTime").AsTextBox().Text = "2026/12/02 10:00:04";
+            Assert.Contains("earlier than or equal", FindElement(window, "FilterValidationError").Name);
+            FindElement(window, "SearchText").AsTextBox().Text = "info";
+            WaitForStatus(window, "Entries: 1 / 4 | Warnings: 1");
+            Assert.Contains("NEEDLE", FindElement(window, "EntryMessage").AsTextBox().Text);
+            FindElement(window, "StartTime").AsTextBox().Text = "2026/12/02 10:00:02";
+            Retry.WhileFalse(() => FindElement(window, "EntryMessage").AsTextBox().Text.Contains("info alpha"),
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("FilterValidationError")));
+            FindElement(window, "SearchText").AsTextBox().Text = "[.*]";
+            WaitForStatus(window, "Entries: 1 / 4 | Warnings: 1");
+
+            FindElement(window, "ClearFilters").AsButton().Invoke();
+            WaitForStatus(window, "Entries: 4 / 4 | Warnings: 1");
+            Assert.Equal("", FindElement(window, "SearchText").AsTextBox().Text);
+            Assert.Equal("", FindElement(window, "StartTime").AsTextBox().Text);
+            Assert.Equal("", FindElement(window, "EndTime").AsTextBox().Text);
+            foreach (var level in new[] { "Verbose", "Debug", "Information", "Warning", "Error", "Fatal" })
+            {
+                Assert.True(FindElement(window, "Level" + level).AsCheckBox().IsChecked);
+            }
+
+            FindElement(window, "SearchText").AsTextBox().Text = "no matching entry";
+            WaitForStatus(window, "Entries: 0 / 4 | Warnings: 1");
+            Assert.Contains("No entries match", FindElement(window, "EmptyStateDescription").Name);
+            Assert.Equal("", FindElement(window, "EntryMessage").AsTextBox().Text);
+            FindElement(window, "WarningsTab").AsTabItem().Select();
+            Assert.NotEmpty(FindElement(window, "WarningsList").FindAllChildren());
+            FindElement(window, "UnrecognizedTab").AsTabItem().Select();
+            Assert.Contains("legacy prefix", FindElement(window, "UnrecognizedText").AsTextBox().Text);
+            FindElement(window, "ClearFilters").AsButton().Invoke();
+            WaitForStatus(window, "Entries: 4 / 4 | Warnings: 1");
+            foreach (var level in new[] { "Verbose", "Debug", "Information", "Warning", "Error", "Fatal" })
+            {
+                FindElement(window, "Level" + level).AsCheckBox().IsChecked = false;
+            }
+
+            WaitForStatus(window, "Entries: 0 / 4 | Warnings: 1");
+            Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("FilterValidationError")));
+            FindElement(window, "ClearFilters").AsButton().Invoke();
+            WaitForStatus(window, "Entries: 4 / 4 | Warnings: 1");
+            FindElement(window, "EntryDetailsTab").AsTabItem().Select();
+            FindElement(window, "SearchText").AsTextBox().Text = "alpha";
+            WaitForStatus(window, "Entries: 3 / 4 | Warnings: 1");
+        });
+    }
+
+    [Fact]
+    public void InvalidDateInputRecoversAndFiltersPersistThroughRefreshAndReadFailure()
+    {
+        RunScenario(nameof(InvalidDateInputRecoversAndFiltersPersistThroughRefreshAndReadFailure), false, (application, automation, window) =>
+        {
+            var path = Path.Combine(applicationDirectory, "filter-refresh.log");
+            File.WriteAllText(path, FilterFixture);
+            OpenFile(application, automation, window, path);
+            WaitForStatus(window, "Entries: 4 / 4 | Warnings: 1");
+            FindElement(window, "SearchText").AsTextBox().Text = "NEEDLE";
+            WaitForStatus(window, "Entries: 1 / 4 | Warnings: 1");
+            FindElement(window, "EndTime").AsTextBox().Text = "2026/02/30 00:00:00";
+            Assert.Contains("To must use", FindElement(window, "FilterValidationError").Name);
+
+            File.AppendAllText(path, "[2026/12/02 10:00:03 Error] : New.Source : needle newer\n");
+            FindElement(window, "RefreshLogFile").AsButton().Invoke();
+            WaitForStatus(window, "Entries: 2 / 5 | Warnings: 1");
+            Assert.NotNull(FindElement(window, "FilterValidationError"));
+            FindElement(window, "EndTime").AsTextBox().Text = "2026/12/02 10:00:03";
+            Retry.WhileTrue(() => window.FindFirstDescendant(cf => cf.ByAutomationId("FilterValidationError")) is not null,
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            WaitForStatus(window, "Entries: 2 / 5 | Warnings: 1");
+
+            File.Delete(path);
+            FindElement(window, "RefreshLogFile").AsButton().Invoke();
+            WaitForError(window);
+            WaitForStatus(window, "Entries: 2 / 5 | Warnings: 1");
+            Assert.Equal("NEEDLE", FindElement(window, "SearchText").AsTextBox().Text);
+            File.WriteAllText(path, Entry("recovered info"));
+            FindElement(window, "RefreshLogFile").AsButton().Invoke();
+            WaitForStatus(window, "Entries: 0 / 1 | Warnings: 0");
+            Assert.Null(window.FindFirstDescendant(cf => cf.ByAutomationId("LoadError")));
+            FindElement(window, "ClearFilters").AsButton().Invoke();
+            WaitForStatus(window, "Entries: 1 / 1 | Warnings: 0");
+        });
+    }
 
     [Fact]
     public void ViewerCanReadAndRefreshItsOwnActiveDiagnosticLog()

@@ -1,6 +1,6 @@
 # Serilog Explorer
 
-A .NET 10 WPF viewer for plain-text Serilog files. Open a file as a snapshot, browse entries in file order, and inspect complete messages, exceptions, raw text, source locations, and parsing warnings. Uses CommunityToolkit MVVM, Material Design in XAML, and Serilog, with xUnit/Moq and FlaUI tests. Filtering and search follow in Stage 4.
+A .NET 10 WPF viewer for plain-text Serilog files. Open a file as a snapshot, browse and filter entries in file order, and inspect complete messages, exceptions, raw text, source locations, and parsing warnings. Uses CommunityToolkit MVVM, Material Design in XAML, and Serilog, with xUnit/Moq and FlaUI tests.
 
 See [the initial plan](initial-start-plan.md) for scope and acceptance criteria.
 
@@ -22,9 +22,19 @@ Tests include a small STA-thread WPF smoke check, so the test suite also require
 2. Browse the timestamp, level, and message preview columns. The grid preserves file order and virtualizes rows for files of a few MB.
 3. Select a row to inspect its complete message and exception text, source context, and line range. The **Raw entry** tab shows the original entry. Detail text is read-only and can be selected and copied.
 4. Inspect the **Warnings** and **Unrecognized text** tabs when the file contains unsupported or malformed content. Empty and wholly unrecognized files have explanatory states.
-5. Choose **Refresh** (F5) to take a new snapshot. Successful loads select the first entry. A failed Open or Refresh reports the attempted file and keeps the previous snapshot and selection. Canceling the file picker leaves the displayed state unchanged.
+5. Choose **Refresh** (F5) to take a new snapshot. Successful loads select the first matching entry. A failed Open or Refresh reports the attempted file and keeps the previous snapshot and selection. Canceling the file picker leaves the displayed state unchanged.
 
 Open and Refresh are disabled while a selection or read is in progress; loads cannot overlap. Closing the window cancels the active read. The entry list and details area can be resized with their divider. Reading is read-only and allows another process to continue writing. There is no automatic refresh or live following yet.
+
+### Filtering and search
+
+- Select exact levels with the six checkboxes. All levels start selected; deselecting all produces zero matches. Selecting Error does not implicitly include Fatal or any other level.
+- Enter optional **From** and **To** bounds using `yyyy/MM/dd HH:mm:ss`, as written in the log. Both bounds are inclusive, with no timezone conversion. Blank bounds are unrestricted; equal bounds match entries at that exact second.
+- Search for a case-insensitive literal substring of the complete raw entry, including its source context, level, timestamp, multiline content, and exception text. Whitespace is literal; regular-expression characters have no special meaning.
+- Active filters combine with AND. Filtering preserves file order and does not change the loaded snapshot, diagnostics, or unrecognized text.
+- The status shows matching / total parsed entries and the total warning count. A zero-match view clears entry details and explains that no entries match; warnings and unrecognized content remain inspectable in their tabs.
+- Invalid dates or a reversed range show a validation message and keep the last valid filters applied. Correct the inputs or use **Clear filters** to recover. If a new snapshot loads while the inputs are invalid, the last valid filters apply to the new data.
+- **Clear filters** restores all levels, removes both bounds and the search text, and clears filter validation. Filters remain active across Open and Refresh. Selection is preserved while its entry remains visible; otherwise the first matching entry is selected, or details are cleared if nothing matches.
 
 ### Core parsing and snapshot loading
 
@@ -38,7 +48,7 @@ The loader is intended for files of a few MB and uses in-memory byte and text bu
 
 ### FlaUI UI tests
 
-`SerilogExplorer.UiTests` uses FlaUI.UIA3 to launch and inspect the real application. It covers startup and shutdown, configuration errors, native file selection, row selection and detail tabs, refresh, failed reads and recovery, empty/unrecognized files, a few-megabyte virtualized grid, and reading the viewer's active diagnostic log. The project builds and copies the application automatically; each test runs a temporary copy so configuration failure tests leave the built application unchanged.
+`SerilogExplorer.UiTests` uses FlaUI.UIA3 to launch and inspect the real application. It covers startup and shutdown, configuration errors, native file selection, row selection and detail tabs, refresh, failed reads and recovery, empty/unrecognized files, filter controls and counts, invalid-date recovery, filtering a few-megabyte virtualized grid, and reading the viewer's active diagnostic log. The project builds and copies the application automatically; each test runs a temporary copy so configuration failure tests leave the built application unchanged.
 
 Run UI tests on an unlocked, interactive Windows desktop. They open windows and briefly bring them to the foreground. Tests run serially within the UI test project and close only the processes they launch. Screenshots can be affected by other windows covering the app, so avoid interacting with the desktop while they run.
 

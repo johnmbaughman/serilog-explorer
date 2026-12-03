@@ -70,6 +70,54 @@
             </ProgressBar.Style>
         </ProgressBar>
         <StackPanel Grid.Row="3">
+            <DockPanel Margin="0,12,0,8">
+                <Button DockPanel.Dock="Right" Content="_Clear filters" Command="{Binding ClearFiltersCommand}"
+                        AutomationProperties.AutomationId="ClearFilters" AutomationProperties.Name="Clear filters"
+                        Margin="12,0,0,0" />
+                <DockPanel VerticalAlignment="Center">
+                    <TextBlock DockPanel.Dock="Left" Text="Levels:" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <ItemsControl ItemsSource="{Binding Levels}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding Level}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                          AutomationProperties.AutomationId="{Binding Level, StringFormat=Level{0}}"
+                                          Margin="0,0,12,0" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </DockPanel>
+            <Grid Margin="0,4,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock Text="Search complete entry" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="SearchText" AutomationProperties.Name="Search complete entry"
+                             ToolTip="Case-insensitive literal text, including source context and exceptions" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                    <TextBlock Text="From (yyyy/MM/dd HH:mm:ss)" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="StartTime" AutomationProperties.Name="From timestamp inclusive"
+                             ToolTip="Inclusive lower bound; leave blank for no lower bound" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="To (yyyy/MM/dd HH:mm:ss)" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding EndText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="EndTime" AutomationProperties.Name="To timestamp inclusive"
+                             ToolTip="Inclusive upper bound; leave blank for no upper bound" />
+                </StackPanel>
+            </Grid>
+            <TextBlock AutomationProperties.AutomationId="FilterValidationError" Text="{Binding FilterError}"
+                       AutomationProperties.LiveSetting="Assertive"
+                       Style="{StaticResource OptionalMessage}" FontWeight="SemiBold" />
             <TextBlock AutomationProperties.AutomationId="LoadError" Text="{Binding ErrorMessage}"
                        AutomationProperties.LiveSetting="Assertive"
                        Style="{StaticResource OptionalMessage}" FontWeight="SemiBold" />
@@ -77,7 +125,7 @@
                        Style="{StaticResource OptionalMessage}" />
         </StackPanel>
         <Grid Grid.Row="4" Margin="0,8,0,0">
-            <DataGrid ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}"
+            <DataGrid ItemsSource="{Binding VisibleEntries}" SelectedItem="{Binding SelectedEntry}"
                       AutomationProperties.AutomationId="EntriesGrid" AutomationProperties.Name="Log entries"
                       IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                       CanUserSortColumns="False" SelectionMode="Single" SelectionUnit="FullRow"

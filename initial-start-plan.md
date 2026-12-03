@@ -96,12 +96,13 @@ Material Design in XAML supplies the visual theme and control styling. Detailed 
 ### Filtering rules
 
 - With no filters, show all parsed entries in original file order.
-- Level filtering selects exact levels rather than a minimum threshold.
-- Date/time bounds are optional and inclusive.
-- Reject an invalid date/time range with a visible validation message.
+- Level filtering selects exact levels rather than a minimum threshold. All six levels start selected; selecting none produces zero matches.
+- Date/time bounds are optional and inclusive, entered in the log's `yyyy/MM/dd HH:mm:ss` format without timezone conversion.
+- Reject malformed bounds or an invalid date/time range with a visible validation message. Keep the last valid filters applied until the inputs are corrected or cleared, including when a new snapshot loads.
 - Search uses a case-insensitive literal substring match across the complete original entry, including source context and multiline content.
 - Combine active filters using AND.
 - Filtering does not change or discard the loaded snapshot.
+- Filters persist across Open and Refresh. Preserve a selection while it remains visible; otherwise select the first match or clear details when nothing matches.
 - Unrecognized content remains inspectable through the warning/details presentation even when it has no usable timestamp or level.
 
 ### Loading and failure behavior
@@ -300,6 +301,17 @@ Stage 3 completed on 2026-12-02:
 ### Stage 4 — Filters and counts
 
 Add exact-level selection, inclusive date/time filtering, literal text search, clear filters, and counts. Verify filter combinations, invalid input, view-model behavior, and recovery after failures.
+
+Stage 4 completed on 2026-12-02:
+
+- Added a validated Core filter for exact selected levels, optional inclusive date/time bounds, and an ordinal case-insensitive literal substring of the complete raw entry. Active predicates combine with AND and preserve file order and original entry objects.
+- Added six level checkboxes, search and date/time inputs, Clear filters, matching/total counts, and a no-match state. All levels start selected; no selected levels is a valid zero-match filter. Search updates immediately, avoiding pending delayed input after Clear filters.
+- Invalid or reversed dates display a separate validation message and retain the last valid filter. Correcting inputs or clearing restores normal filtering. Open and Refresh retain filter controls and reapply the last valid predicates to each successfully loaded snapshot.
+- Filtering leaves snapshot content, warnings, and unrecognized text intact. Selection remains on a visible entry, moves to the first matching entry when necessary, and clears when no entries match. Failed file reads preserve the previous filtered view and selection.
+- Added 45 filter and view-model test cases covering individual and combined predicates, exact time boundaries, literal search including source context and exceptions, culture independence, invalid-input recovery, clear behavior, selection, counts, loading, and snapshot preservation.
+- Added 2 FlaUI scenarios for filter combinations and invalid-date/refresh/failure recovery. Extended the few-megabyte grid scenario to filter down to one of 3,000 rows and clear back to the complete view.
+- Release verification passed with no reported build warnings or errors: 114 unit/in-process WPF tests and 8 FlaUI tests (122 total). A clear screenshot of the filtered viewer was visually inspected. No packages were added.
+- Live following, additional formats, syntax highlighting, and stack-trace formatting remain deferred. Stage 5 is the remaining acceptance-verification stage.
 
 ### Stage 5 — Acceptance verification
 
