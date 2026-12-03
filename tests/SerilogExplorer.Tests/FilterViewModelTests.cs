@@ -206,4 +206,28 @@ public sealed class FilterViewModelTests
 
     private static MainViewModel Create(Func<string, CancellationToken, Task<LogSnapshot>> loader)
         => new(() => "filter.log", loader, Mock.Of<ILogger>());
+
+    [Fact]
+    public async Task NullFilterInputsNormalizeToEmptyAndRestoreUnrestrictedResults()
+    {
+        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        await model.OpenCommand.ExecuteAsync(null);
+        model.SearchText = "needle";
+        Assert.Equal(1, model.MatchingEntryCount);
+
+        model.SearchText = null!;
+        Assert.Equal("", model.SearchText);
+        Assert.Equal(6, model.MatchingEntryCount);
+        model.StartText = "2026/12/02 10:00:03";
+        Assert.Equal(2, model.MatchingEntryCount);
+        model.StartText = null!;
+        Assert.Equal("", model.StartText);
+        Assert.Equal(6, model.MatchingEntryCount);
+        model.EndText = "2026/12/02 10:00:01";
+        Assert.Equal(2, model.MatchingEntryCount);
+        model.EndText = null!;
+        Assert.Equal("", model.EndText);
+        Assert.Equal(6, model.MatchingEntryCount);
+        Assert.Empty(model.FilterError);
+    }
 }

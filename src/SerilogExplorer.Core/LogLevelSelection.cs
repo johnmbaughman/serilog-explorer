@@ -3,15 +3,10 @@ using Serilog.Events;
 
 namespace SerilogExplorer.Core;
 
-public sealed class LogLevelSelection(LogEventLevel level) : ObservableObject
+public sealed partial class LogLevelSelection(LogEventLevel level) : ObservableObject
 {
-    private bool isSelected = true;
-
     public LogEventLevel Level { get; } = level;
 
-    public bool IsSelected
-    {
-        get => isSelected;
-        set => SetProperty(ref isSelected, value);
-    }
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; } = true;
 }

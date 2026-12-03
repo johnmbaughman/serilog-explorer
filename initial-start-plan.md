@@ -12,6 +12,7 @@ This document records the agreed scope and provides the implementation plan. Cre
 | --- | --- |
 | Platform | C#, .NET 10, WPF |
 | MVVM | CommunityToolkit.Mvvm |
+| Observable state | Use CommunityToolkit observable-property generation and notification attributes, with partial hooks for custom behavior. |
 | UI styling | Material Design in XAML Toolkit |
 | Application diagnostics | Serilog with a rolling file sink |
 | Tests | xUnit and Moq |
