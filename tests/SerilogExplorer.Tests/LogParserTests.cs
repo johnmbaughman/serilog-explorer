@@ -1,0 +1,150 @@
+using Serilog.Events;
+using SerilogExplorer.Core;
+
+namespace SerilogExplorer.Tests;
+
+public sealed class LogParserTests
+{
+    [Theory]
+    [InlineData("Verbose", LogEventLevel.Verbose)]
+    [InlineData("Debug", LogEventLevel.Debug)]
+    [InlineData("Information", LogEventLevel.Information)]
+    [InlineData("Warning", LogEventLevel.Warning)]
+    [InlineData("Error", LogEventLevel.Error)]
+    [InlineData("Fatal", LogEventLevel.Fatal)]
+    public void RecognizesExactTemplateAndAllLevels(string level, LogEventLevel expected)
+    {
+        var text = $"[2026/12/02 01:02:03 {level}] : Example.Source : Message : with separators ";
+
+        var result = new LogParser().Parse(text);
+
+        var entry = Assert.Single(result.Entries);
+        Assert.Equal(new DateTime(2026, 12, 2, 1, 2, 3, DateTimeKind.Unspecified), entry.Timestamp);
+        Assert.Equal(DateTimeKind.Unspecified, entry.Timestamp.Kind);
+        Assert.Equal(expected, entry.Level);
+        Assert.Equal("Example.Source", entry.SourceContext);
+        Assert.Equal("Message : with separators ", entry.Message);
+        Assert.Equal(text, entry.RawText);
+        Assert.Equal(1, entry.StartLine);
+        Assert.Equal(1, entry.EndLine);
+        Assert.Empty(result.Diagnostics);
+        Assert.Empty(result.UnrecognizedText);
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\r")]
+    public void PreservesMultilineTextWhitespaceAndSourceLocations(string newline)
+    {
+        var first = "[2026/12/02 01:02:03 Error] :  : Multiline 日本語 🐛 " + newline
+            + " second line  " + newline + "System.Exception: boom" + newline + "   at Example.Method()" + newline + newline;
+        var second = "[2026/12/01 23:59:59 Debug] : Other : Last entry";
+        var text = first + second;
+
+        var result = new LogParser().Parse(text);
+
+        Assert.Equal(2, result.Entries.Length);
+        Assert.Equal(first, result.Entries[0].RawText);
+        Assert.Equal("", result.Entries[0].SourceContext);
+        Assert.Equal("Multiline 日本語 🐛 " + newline + " second line  " + newline
+            + "System.Exception: boom" + newline + "   at Example.Method()" + newline + newline, result.Entries[0].Message);
+        Assert.Equal((1, 5), (result.Entries[0].StartLine, result.Entries[0].EndLine));
+        Assert.Equal((6, 6), (result.Entries[1].StartLine, result.Entries[1].EndLine));
+        Assert.Equal(second, result.Entries[1].RawText);
+        Assert.Equal(text, string.Concat(result.Entries.Select(entry => entry.RawText)));
+        Assert.Equal(text, result.OriginalText);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData("[2026/02/30 01:02:03 Error] : Source : Invalid date")]
+    [InlineData("[2026/12/02 25:02:03 Error] : Source : Invalid hour")]
+    [InlineData("[2026/12/02 01:02:03 ERR] : Source : Abbreviated level")]
+    [InlineData("[2026/12/02 01:02:03 error] : Source : Wrong case")]
+    [InlineData("[2026/12/02 01:02:03 4] : Source : Numeric level")]
+    [InlineData("[2026/12/02 01:02:03 Error]: Source : Missing spaces")]
+    [InlineData("[2026/12/02 01:02:03 Error] : Missing source separator")]
+    [InlineData("[2026-12-02 01:02:03 Error] : Source : Wrong timestamp format")]
+    public void MalformedHeaderIsRetainedAndSubsequentValidEntryStillParses(string malformed)
+    {
+        const string valid = "[2026/12/02 01:02:03 Information] : Source : Valid";
+        var text = valid + "\n" + malformed + "\n" + valid;
+
+        var result = new LogParser().Parse(text);
+
+        Assert.Equal(2, result.Entries.Length);
+        Assert.Equal(valid + "\n" + malformed + "\n", result.Entries[0].RawText);
+        Assert.Equal((1, 2), (result.Entries[0].StartLine, result.Entries[0].EndLine));
+        Assert.Equal(3, result.Entries[1].StartLine);
+        var warning = Assert.Single(result.Diagnostics);
+        Assert.Equal(LogDiagnosticKind.MalformedHeader, warning.Kind);
+        Assert.Equal(2, warning.StartLine);
+        Assert.Equal(2, warning.EndLine);
+        Assert.Equal(text, string.Concat(result.Entries.Select(entry => entry.RawText)));
+    }
+
+    [Fact]
+    public void RetainsLeadingAndWhollyUnrecognizedContent()
+    {
+        const string prefix = "Unexpected content\r\n[2026/broken]\n\n";
+        const string valid = "[2026/12/02 01:02:03 Information] : Source : Valid\n";
+
+        var result = new LogParser().Parse(prefix + valid);
+
+        Assert.Equal(prefix, result.UnrecognizedText);
+        Assert.Equal((4, 4), (Assert.Single(result.Entries).StartLine, result.Entries[0].EndLine));
+        Assert.Contains(result.Diagnostics, warning => warning.Kind == LogDiagnosticKind.UnrecognizedContent
+            && warning.StartLine == 1 && warning.EndLine == 3);
+        Assert.Contains(result.Diagnostics, warning => warning.Kind == LogDiagnosticKind.MalformedHeader && warning.StartLine == 2);
+        Assert.Equal(prefix + valid, result.UnrecognizedText + string.Concat(result.Entries.Select(entry => entry.RawText)));
+
+        var unrecognized = new LogParser().Parse(prefix);
+        Assert.Empty(unrecognized.Entries);
+        Assert.Equal(prefix, unrecognized.UnrecognizedText);
+        Assert.Equal(prefix, unrecognized.OriginalText);
+        Assert.Contains(unrecognized.Diagnostics, warning => warning.Kind == LogDiagnosticKind.UnrecognizedContent && warning.EndLine == 3);
+    }
+
+    [Fact]
+    public void EmptyInputIsAValidEmptyResult()
+    {
+        var result = new LogParser().Parse("");
+        Assert.Empty(result.Entries);
+        Assert.Empty(result.Diagnostics);
+        Assert.Empty(result.UnrecognizedText);
+        Assert.Empty(result.OriginalText);
+    }
+
+    [Fact]
+    public void ValidHeaderInMultilineTextStartsAnotherEntryAsDocumented()
+    {
+        const string header = "[2026/12/02 01:02:03 Debug] : Source : Header-shaped content";
+        Assert.Equal(2, new LogParser().Parse(header + "\n" + header).Entries.Length);
+    }
+
+    [Fact]
+    public void TimestampParsingDoesNotDependOnCurrentCulture()
+    {
+        var original = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new("ar-SA");
+            var result = new LogParser().Parse("[2026/12/02 01:02:03 Debug] : Source : Message");
+            Assert.Equal(2026, Assert.Single(result.Entries).Timestamp.Year);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    [Fact]
+    public void RejectsNullAndHonorsCancellation()
+    {
+        Assert.Throws<ArgumentNullException>(() => new LogParser().Parse(null!));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() => new LogParser().Parse("", cancellation.Token));
+    }
+}

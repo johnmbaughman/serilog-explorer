@@ -20,6 +20,7 @@ This document records the agreed scope and provides the implementation plan. Cre
 | Loading | One file at a time, snapshot loading with manual refresh |
 | Initial scale | Files of a few MB |
 | First milestone | A working viewer with tests |
+| Stage completion | Verify and commit each completed stage. Do not push unless explicitly requested. |
 | Unrecognized content | Preserve it for inspection and report parsing warnings |
 | Dogfooding | The application writes diagnostic logs using the supported template and can open those logs |
 
@@ -269,6 +270,17 @@ Stage 1 completed on 2026-12-01:
 ### Stage 2 — Parsing and snapshot loading
 
 Implement entry/diagnostic models, the fixed-format parser, and asynchronous snapshot reading. Add successful-path and failure-path parser and file-loading tests, plus formatter-compatibility tests, before connecting the UI.
+
+Stage 2 completed on 2026-12-02:
+
+- Added immutable entry, diagnostic, parse-result, and snapshot models in Core, with original text and one-based inclusive line locations.
+- Added the fixed-template parser, preserving multiline content, whitespace, line endings, leading unrecognized text, and malformed header-like lines. It parses culture-independent timestamps with no inferred timezone and all six full Serilog level names.
+- Added cancellable asynchronous snapshot loading with read/write/delete sharing and a fixed opening byte boundary. UTF-8 is the default; UTF-8, UTF-16, and UTF-32 BOMs are recognized using strict decoders.
+- Loading errors include the source path and original exception. Streams are disposed on success, failure, and cancellation; the loader carries no current-view state and supports retry.
+- File length and metadata checks warn about detected changes, truncation, removal, and replacement. Same-length edits or replacements preserving metadata can evade detection; concurrent edits do not produce a guaranteed atomic snapshot. Incomplete encoded characters at the byte boundary fail explicitly rather than being silently replaced or discarded.
+- Added 46 parser and loader test cases, including actual configured Serilog output while its logger remains active, repeated appends during a two-megabyte read, deterministic truncation/replacement, read and access failures, encoding errors, cancellation, resource release, and retry.
+- Release regression verification passed: 56 tests in `SerilogExplorer.Tests` and 2 FlaUI tests in `SerilogExplorer.UiTests` (58 total), with no reported build warnings or errors.
+- No new packages or UI behavior were introduced. UI load serialization, error presentation, and previous-snapshot retention belong to Stage 3.
 
 ### Stage 3 — Working viewer
 

@@ -1,6 +1,6 @@
 # Serilog Explorer
 
-A .NET 10 WPF viewer for plain-text Serilog files. Stage 1 supplies the application foundation: a Material Design shell, CommunityToolkit MVVM wiring, configured rolling-file diagnostics, and success/failure tests. File loading, parsing, browsing, and filtering follow in later stages.
+A .NET 10 WPF viewer for plain-text Serilog files. Stage 1 supplies the application foundation: a Material Design shell, CommunityToolkit MVVM wiring, configured rolling-file diagnostics, and success/failure tests. Stage 2 adds the tested Core parser and snapshot loader. Connecting file loading to the window, browsing, and filtering follow in later stages.
 
 See [the initial plan](initial-start-plan.md) for scope and acceptance criteria.
 
@@ -15,6 +15,16 @@ dotnet test SerilogExplorer.slnx -c Release
 ```
 
 The application starts with an empty shell. There is no file-opening command yet. Tests include a small STA-thread WPF smoke check, so the test suite also requires Windows.
+
+### Core parsing and snapshot loading
+
+`LogParser.Parse(text)` recognizes the exact configured template and returns immutable entries and diagnostics. Entries include timestamp, level, source context, complete message/continuation text, raw text, and one-based inclusive line ranges. Text before the first valid header is retained as `UnrecognizedText`; malformed header-like lines remain in the content with warnings. Original whitespace and line endings are preserved. Timestamps remain timezone-unspecified, and a valid header-shaped line inside a message starts another entry because this text format is ambiguous.
+
+`await new LogSnapshotLoader().LoadAsync(path, cancellationToken)` opens, reads, decodes, and parses away from the caller's UI thread. It opens read-only with read/write/delete sharing and reads at most the byte length captured when the file is opened. It recognizes UTF-8, UTF-16, and UTF-32 BOMs, defaulting to UTF-8 without a BOM. Invalid or incomplete encoded characters fail explicitly through `LogFileLoadException`, which includes the file path and original exception. Cancellation remains an `OperationCanceledException`. Decoded text excludes the BOM; snapshot byte counts include it.
+
+Detected length, timestamp, or path metadata changes produce a warning alongside retained text. This is a best-effort snapshot, not a transaction: same-length edits or replacements preserving metadata can evade detection, and concurrent edits can produce mixed content. A partial encoded character at the captured boundary fails decoding and can be retried after the writer finishes. The loader holds no current-view state; Stage 3 will own serialization of UI loads and retention of the previous successful snapshot on failure.
+
+The loader is intended for files of a few MB and uses in-memory byte and text buffers. Files exceeding the runtime byte-array limit are rejected before allocation; there is no disk-backed large-file support.
 
 ### FlaUI UI tests
 
