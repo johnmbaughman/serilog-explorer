@@ -27,9 +27,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         this.selectFile = selectFile;
         this.loadSnapshot = loadSnapshot;
         this.logger = logger;
-        OpenCommand = new AsyncRelayCommand(() => LoadAsync(selectNewFile: true), CanOpen);
-        RefreshCommand = new AsyncRelayCommand(() => LoadAsync(selectNewFile: false), CanRefresh);
-        ClearFiltersCommand = new RelayCommand(ClearFilters, () => !disposed);
         Levels = Enum.GetValues<LogEventLevel>().Select(level => new LogLevelSelection(level)).ToImmutableArray();
         foreach (var level in Levels)
         {
@@ -41,12 +38,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     public string Title => "Serilog Explorer";
-
-    public IAsyncRelayCommand OpenCommand { get; }
-
-    public IAsyncRelayCommand RefreshCommand { get; }
-
-    public IRelayCommand ClearFiltersCommand { get; }
 
     public ImmutableArray<LogLevelSelection> Levels { get; }
 
@@ -150,6 +141,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private bool CanRefresh() => CanOpen() && Snapshot is not null;
 
+    private bool CanClearFilters() => !disposed;
+
+    [RelayCommand(CanExecute = nameof(CanOpen))]
+    private Task OpenAsync() => LoadAsync(selectNewFile: true);
+
+    [RelayCommand(CanExecute = nameof(CanRefresh))]
+    private Task RefreshAsync() => LoadAsync(selectNewFile: false);
+
     private async Task LoadAsync(bool selectNewFile)
     {
         // Commands run on the UI thread. Guard their shared operation as well as
@@ -205,6 +204,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void NotifyCommands()
     {
+        // Disposal changes a non-observable lifecycle guard, so invalidate the
+        // generated commands explicitly as well as through IsBusy notifications.
         OpenCommand.NotifyCanExecuteChanged();
         RefreshCommand.NotifyCanExecuteChanged();
         ClearFiltersCommand.NotifyCanExecuteChanged();
@@ -241,6 +242,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SelectedEntry = nextSelection;
     }
 
+    [RelayCommand(CanExecute = nameof(CanClearFilters))]
     private void ClearFilters()
     {
         if (disposed)
