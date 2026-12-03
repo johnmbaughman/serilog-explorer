@@ -1,6 +1,6 @@
 # Serilog Explorer
 
-A .NET 10 WPF viewer for plain-text Serilog files. Stage 1 supplies the application foundation: a Material Design shell, CommunityToolkit MVVM wiring, configured rolling-file diagnostics, and success/failure tests. Stage 2 adds the tested Core parser and snapshot loader. Connecting file loading to the window, browsing, and filtering follow in later stages.
+A .NET 10 WPF viewer for plain-text Serilog files. Open a file as a snapshot, browse entries in file order, and inspect complete messages, exceptions, raw text, source locations, and parsing warnings. Uses CommunityToolkit MVVM, Material Design in XAML, and Serilog, with xUnit/Moq and FlaUI tests. Filtering and search follow in Stage 4.
 
 See [the initial plan](initial-start-plan.md) for scope and acceptance criteria.
 
@@ -14,7 +14,17 @@ dotnet run --project src/SerilogExplorer -c Release
 dotnet test SerilogExplorer.slnx -c Release
 ```
 
-The application starts with an empty shell. There is no file-opening command yet. Tests include a small STA-thread WPF smoke check, so the test suite also requires Windows.
+Tests include a small STA-thread WPF smoke check, so the test suite also requires Windows.
+
+## Using the viewer
+
+1. Choose **Open** (Ctrl+O) and select a file using the supported template below.
+2. Browse the timestamp, level, and message preview columns. The grid preserves file order and virtualizes rows for files of a few MB.
+3. Select a row to inspect its complete message and exception text, source context, and line range. The **Raw entry** tab shows the original entry. Detail text is read-only and can be selected and copied.
+4. Inspect the **Warnings** and **Unrecognized text** tabs when the file contains unsupported or malformed content. Empty and wholly unrecognized files have explanatory states.
+5. Choose **Refresh** (F5) to take a new snapshot. Successful loads select the first entry. A failed Open or Refresh reports the attempted file and keeps the previous snapshot and selection. Canceling the file picker leaves the displayed state unchanged.
+
+Open and Refresh are disabled while a selection or read is in progress; loads cannot overlap. Closing the window cancels the active read. The entry list and details area can be resized with their divider. Reading is read-only and allows another process to continue writing. There is no automatic refresh or live following yet.
 
 ### Core parsing and snapshot loading
 
@@ -22,13 +32,13 @@ The application starts with an empty shell. There is no file-opening command yet
 
 `await new LogSnapshotLoader().LoadAsync(path, cancellationToken)` opens, reads, decodes, and parses away from the caller's UI thread. It opens read-only with read/write/delete sharing and reads at most the byte length captured when the file is opened. It recognizes UTF-8, UTF-16, and UTF-32 BOMs, defaulting to UTF-8 without a BOM. Invalid or incomplete encoded characters fail explicitly through `LogFileLoadException`, which includes the file path and original exception. Cancellation remains an `OperationCanceledException`. Decoded text excludes the BOM; snapshot byte counts include it.
 
-Detected length, timestamp, or path metadata changes produce a warning alongside retained text. This is a best-effort snapshot, not a transaction: same-length edits or replacements preserving metadata can evade detection, and concurrent edits can produce mixed content. A partial encoded character at the captured boundary fails decoding and can be retried after the writer finishes. The loader holds no current-view state; Stage 3 will own serialization of UI loads and retention of the previous successful snapshot on failure.
+Detected length, timestamp, or path metadata changes produce a warning alongside retained text. This is a best-effort snapshot, not a transaction: same-length edits or replacements preserving metadata can evade detection, and concurrent edits can produce mixed content. A partial encoded character at the captured boundary fails decoding and can be retried after the writer finishes. The loader holds no current-view state; the view model serializes UI loads and retains the previous successful snapshot on failure.
 
 The loader is intended for files of a few MB and uses in-memory byte and text buffers. Files exceeding the runtime byte-array limit are rejected before allocation; there is no disk-backed large-file support.
 
 ### FlaUI UI tests
 
-`SerilogExplorer.UiTests` uses FlaUI.UIA3 to launch and inspect the real application. It covers the initial shell and normal shutdown, plus the error dialog and nonzero exit for malformed configuration. The project builds and copies the application automatically; each test runs a temporary copy so configuration failure tests leave the built application unchanged.
+`SerilogExplorer.UiTests` uses FlaUI.UIA3 to launch and inspect the real application. It covers startup and shutdown, configuration errors, native file selection, row selection and detail tabs, refresh, failed reads and recovery, empty/unrecognized files, a few-megabyte virtualized grid, and reading the viewer's active diagnostic log. The project builds and copies the application automatically; each test runs a temporary copy so configuration failure tests leave the built application unchanged.
 
 Run UI tests on an unlocked, interactive Windows desktop. They open windows and briefly bring them to the foreground. Tests run serially within the UI test project and close only the processes they launch. Screenshots can be affected by other windows covering the app, so avoid interacting with the desktop while they run.
 
@@ -52,4 +62,4 @@ Logs roll daily, permit shared file access, include source context, and flush on
 [{Timestamp:yyyy/MM/dd HH:mm:ss} {Level}] : {SourceContext} : {Message:lj} {NewLine}{Exception}{NewLine}
 ```
 
-Missing or malformed configuration and log-directory setup failures produce a startup error and a nonzero exit. Serilog sink write failures after initialization follow Serilog's default best-effort behavior; they do not promise a startup error or durable delivery. Logs from this application will be the dogfooding input for the later viewer stages.
+Missing or malformed configuration and log-directory setup failures produce a startup error and a nonzero exit. Serilog sink write failures after initialization follow Serilog's default best-effort behavior; they do not promise a startup error or durable delivery. Open the current diagnostic file in the viewer to dogfood the supported format. Each load writes one operation summary after taking the snapshot; Refresh displays later events. Selection and display do not log individual entries or trigger automatic reads.

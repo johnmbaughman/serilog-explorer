@@ -1,4 +1,6 @@
 using System.Runtime.ExceptionServices;
+using Moq;
+using Serilog;
 using SerilogExplorer.Core;
 
 namespace SerilogExplorer.Tests;
@@ -17,7 +19,8 @@ public sealed class WindowSmokeTests
                 app.InitializeComponent();
                 Assert.Throws<ArgumentNullException>(() => new MainWindow(null!));
 
-                var viewModel = new MainViewModel();
+                using var viewModel = new MainViewModel(() => null,
+                    (_, _) => throw new InvalidOperationException(), Mock.Of<ILogger>());
                 var window = new MainWindow(viewModel);
                 try
                 {

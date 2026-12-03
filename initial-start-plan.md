@@ -286,6 +286,17 @@ Stage 2 completed on 2026-12-02:
 
 Connect Open and Refresh to view-model state. Add the virtualized grid, details pane, file/status display, warning presentation, and error handling. Verify the complete path using the application's own log.
 
+Stage 3 completed on 2026-12-02:
+
+- Connected the native Windows file picker and Core snapshot loader through the view model. Open (Ctrl+O) and Refresh (F5) share a busy guard; disabled controls and an execution guard prevent overlapping loads and stale results.
+- Added a read-only, virtualized timestamp/level/message grid in file order, first-line message previews, a resizable details area, and copyable complete message/exception and raw-entry text. Successful loads select the first entry and show source context and one-based line locations.
+- Added current-file identity, loading status, entry/warning counts, warning summaries, detailed diagnostic line ranges, and inspectable unrecognized text. Empty and wholly unsupported files have explanatory states.
+- Failed Open or Refresh retains the prior snapshot, file identity, selection, and warnings; retry clears the error on success. Canceling file selection preserves the displayed state. Closing the window cancels an active read and prevents late publication.
+- Added contextual operation-summary and failure logging without logging individual displayed entries. Verified Open and Refresh against the application's own active diagnostic file.
+- Added 13 view-model test cases beyond the original initial-state case, and 4 new FlaUI scenarios. Verification passed: 69 unit/in-process WPF tests and 6 FlaUI tests (75 total), with no reported build warnings or errors. Native file-dialog automation uses bounded readiness and transient-provider-error retries.
+- FlaUI exercised loading, row selection, raw and multiline details, warnings, unrecognized content, refresh, cancellation, missing/invalid files, recovery, and a roughly two-megabyte file with 3,000 rows. The large-grid check verified that only a limited set of rows is realized. A clear screenshot of the loaded viewer was visually inspected.
+- No packages were added. Filtering, search, date/time bounds, and matching counts remain Stage 4 work; snapshot concurrency and format limitations from Stage 2 still apply.
+
 ### Stage 4 — Filters and counts
 
 Add exact-level selection, inclusive date/time filtering, literal text search, clear filters, and counts. Verify filter combinations, invalid input, view-model behavior, and recovery after failures.
