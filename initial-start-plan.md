@@ -4,7 +4,9 @@
 
 Build a basic working Windows desktop viewer for plain-text Serilog log files. The first release opens one file as a snapshot, lets users browse and filter entries, and shows the complete text of a selected entry.
 
-This document records the agreed scope and provides the implementation plan. Creating this plan does not start application implementation.
+This document records the agreed scope, implementation stages, and acceptance results for the initial milestone.
+
+Status: the initial working-viewer milestone was accepted on 2026-12-02. All five stages are complete; the features under Deferred work remain outside this milestone.
 
 ## Confirmed decisions
 
@@ -318,6 +320,43 @@ Stage 4 completed on 2026-12-02:
 ### Stage 5 — Acceptance verification
 
 Run the focused automated suite and Windows UI smoke checks. Exercise representative few-MB files and active-log snapshot reading. Document how to build, run, test, find application logs, and use the supported format. Record any remaining known limitations.
+
+Stage 5 completed on 2026-12-02:
+
+- The Release solution build passed using .NET SDK 10.0.401 on Windows, with zero warnings and errors.
+- Acceptance gates passed: 115 unit/in-process WPF tests and 9 FlaUI scenarios (124 distinct tests), with no failures or skipped tests. The strengthened first-to-last scrolling check also passed as a focused repeat of the large-file scenario.
+- Extended the existing WPF smoke check to verify readable, selectable complete message/raw text and Copy command availability without changing the clipboard, plus control bounds and focusability at the minimum 760 × 600 window size.
+- Added a FlaUI acceptance scenario for Ctrl+O, F5, Tab and arrow navigation, keyboard resizing of the entry/details divider, and the minimum window size. Extended the few-megabyte test to navigate explicitly from the first to the last of 3,000 rows, while retaining bounded row realization.
+- Visually reviewed current screenshots at the normal and minimum window sizes. Controls, full level names, selected entries, counts, warnings, and details were readable. File paths may be ellipsized, with the full path available in the tooltip.
+- Product code and dependencies required no changes. This stage added acceptance evidence and documentation only.
+
+Acceptance results:
+
+| Requirement | Result and evidence |
+| --- | --- |
+| Build and launch on .NET 10/Windows | Passed: Release build, `ShellDisplaysInitialStateAndClosesNormally`, and the in-process WPF smoke check. |
+| Exact-template rolling diagnostic logs | Passed: `ApplicationLoggingTests` verify rendered timestamps, level, source context, exceptions, rolling file naming, and file release. |
+| Open one file and refresh a snapshot | Passed: native-dialog viewer workflow, keyboard Ctrl+O/F5, snapshot boundary and refresh tests. |
+| Correct columns and complete details | Passed: parser tests, row selection, message/raw tabs, and full text selection/Copy availability. |
+| Retained unrecognized content and warning locations | Passed: parser location/preservation tests and UI warning/unrecognized-text inspection, including zero-match views. |
+| Levels, date/time, and text filters with correct counts | Passed: individual/combined filter tests, inclusive boundaries, malformed/reversed input, clear filters, and FlaUI recovery checks. |
+| Responsive few-MB browsing | Passed: roughly two-megabyte fixtures, 3,000-row virtualized UI, filtering/clearing, first-to-last keyboard scrolling, and continued interaction within bounded waits. No frame-rate benchmark is claimed. |
+| Read-only/shared access to source files | Passed: unchanged-byte assertions, shared active Serilog-file reads, deterministic writer mutations, and file-handle release checks. |
+| Useful failures with prior snapshot retained | Passed: missing/locked/denied/read/encoding failures, cancellation, preserved rows/selection/path, and successful retries. |
+| Own active diagnostic log without automatic feedback | Passed: the viewer opens and refreshes its active log; only explicit loads write operation summaries, and selection/display do not trigger reads or per-entry logs. |
+| Success/failure tests and Windows UI checks | Passed: all 124 distinct tests, keyboard/navigation/resizing checks, minimum layout, and screenshot review. |
+
+Reproduction commands, run sequentially so the desktop checks do not compete for focus:
+
+```powershell
+dotnet build SerilogExplorer.slnx -c Release --no-restore
+dotnet test tests/SerilogExplorer.Tests -c Release --no-build --no-restore --logger "trx;LogFileName=Core.trx" --results-directory artifacts/acceptance/2026-12-02
+dotnet test tests/SerilogExplorer.UiTests -c Release --no-build --no-restore --logger "trx;LogFileName=UI.trx" --results-directory artifacts/acceptance/2026-12-02
+```
+
+On a fresh checkout, run restore or omit `--no-restore` from the build first. The local acceptance run saved `Core.trx`, `UI.trx`, and the supplemental `Scroll.trx` under `artifacts/acceptance/2026-12-02`. UI screenshots and automation details are under the UI project's documented artifact directory. Generated evidence is ignored by Git and can be regenerated by running the tests.
+
+Remaining limits are documented in the README and remain unchanged: one supported plain-text template; ambiguous header-shaped continuation lines and message/exception boundaries; timestamps without timezone information; best-effort, non-atomic concurrent-file snapshots; strict decoding failures for invalid/incomplete encoded input; in-memory loading targeted at a few MB; and best-effort application diagnostic delivery. Automated Copy validation checks selection and command availability rather than writing to or reading the system clipboard. UI tests require an unlocked interactive Windows desktop; no screen-reader audit, pixel-comparison suite, or frame-rate benchmark is claimed. Deferred features below were not included in acceptance.
 
 ## Acceptance criteria
 

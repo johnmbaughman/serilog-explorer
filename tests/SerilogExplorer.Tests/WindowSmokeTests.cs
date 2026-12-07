@@ -1,4 +1,9 @@
 using System.Runtime.ExceptionServices;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using Moq;
 using Serilog;
 using SerilogExplorer.Core;
@@ -8,7 +13,7 @@ namespace SerilogExplorer.Tests;
 public sealed class WindowSmokeTests
 {
     [Fact]
-    public void WindowLoadsThemeAndBindsViewModelAndRejectsMissingViewModel()
+    public void WindowSupportsThemeBindingsMinimumLayoutAndCopyableDetails()
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -19,8 +24,11 @@ public sealed class WindowSmokeTests
                 app.InitializeComponent();
                 Assert.Throws<ArgumentNullException>(() => new MainWindow(null!));
 
-                using var viewModel = new MainViewModel(() => null,
-                    (_, _) => throw new InvalidOperationException(), Mock.Of<ILogger>());
+                var text = "[2026/12/02 10:00:00 Error] : Example.Source : Example failure" + Environment.NewLine
+                    + "System.InvalidOperationException: Details" + Environment.NewLine + "   at Example.Method()" + Environment.NewLine;
+                var snapshot = new LogSnapshot("layout.log", text.Length, text.Length, new LogParser().Parse(text));
+                using var viewModel = new MainViewModel(() => "layout.log",
+                    (_, _) => Task.FromResult(snapshot), Mock.Of<ILogger>());
                 var window = new MainWindow(viewModel);
                 try
                 {
@@ -29,6 +37,43 @@ public sealed class WindowSmokeTests
                     Assert.Equal(viewModel.Title, window.Title);
                     Assert.NotNull(window.Style);
                     Assert.NotNull(window.FindResource("MaterialDesignWindow"));
+                    viewModel.OpenCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+                    window.UpdateLayout();
+
+                    var rawTab = Find<TabItem>(window, "RawEntryTab");
+                    rawTab.IsSelected = true;
+                    window.UpdateLayout();
+                    var raw = Find<TextBox>(window, "RawEntryText");
+                    Assert.True(raw.IsReadOnly);
+                    raw.SelectAll();
+                    Assert.Equal(text, raw.SelectedText);
+                    Assert.True(ApplicationCommands.Copy.CanExecute(null, raw));
+                    // Verify copy availability without changing the user's clipboard.
+                    Find<TabItem>(window, "EntryDetailsTab").IsSelected = true;
+                    window.Width = window.MinWidth;
+                    window.Height = window.MinHeight;
+                    window.UpdateLayout();
+                    Assert.Equal(760, window.ActualWidth);
+                    Assert.Equal(600, window.ActualHeight);
+
+                    foreach (var id in new[] { "OpenLogFile", "RefreshLogFile", "ClearFilters", "SearchText",
+                        "StartTime", "EndTime", "EntriesGrid", "EntryMessage", "ViewerStatus" })
+                    {
+                        AssertWithinWindow(window, Find<FrameworkElement>(window, id));
+                    }
+
+                    foreach (var checkbox in Descendants(window).OfType<CheckBox>())
+                    {
+                        Assert.True(checkbox.Focusable);
+                        AssertWithinWindow(window, checkbox);
+                    }
+
+                    var message = Find<TextBox>(window, "EntryMessage");
+                    Assert.True(message.IsReadOnly);
+                    message.SelectAll();
+                    Assert.Equal(snapshot.Content.Entries[0].Message, message.SelectedText);
+                    Assert.True(ApplicationCommands.Copy.CanExecute(null, message));
+                    Assert.True(Find<TextBox>(window, "SearchText").Focusable);
                 }
                 finally
                 {
@@ -52,5 +97,30 @@ public sealed class WindowSmokeTests
         {
             ExceptionDispatchInfo.Capture(failure).Throw();
         }
+    }
+
+    private static T Find<T>(DependencyObject root, string id) where T : FrameworkElement
+        => Assert.Single(Descendants(root).OfType<T>(), element => AutomationProperties.GetAutomationId(element) == id);
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var descendant in Descendants(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+
+    private static void AssertWithinWindow(Window window, FrameworkElement element)
+    {
+        Assert.True(element.IsVisible);
+        Assert.True(element.ActualWidth > 0 && element.ActualHeight > 0);
+        var bounds = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
+        Assert.True(bounds.Left >= 0 && bounds.Top >= 0 && bounds.Right <= window.ActualWidth
+            && bounds.Bottom <= window.ActualHeight, $"{AutomationProperties.GetAutomationId(element)} is outside the minimum window bounds: {bounds}");
     }
 }

@@ -4,6 +4,8 @@ A .NET 10 WPF viewer for plain-text Serilog files. Open a file as a snapshot, br
 
 See [the initial plan](initial-start-plan.md) for scope and acceptance criteria.
 
+The initial working-viewer milestone passed acceptance on 2026-12-02: a Release build with zero warnings/errors and 124 passing tests. The plan records the requirement-by-requirement evidence, reproduction commands, and remaining limits.
+
 ## Build, run, and test
 
 Requires Windows and the .NET 10 SDK with WPF build support (or Visual Studio with the .NET desktop development workload).
@@ -14,7 +16,7 @@ dotnet run --project src/SerilogExplorer -c Release
 dotnet test SerilogExplorer.slnx -c Release
 ```
 
-Tests include a small STA-thread WPF smoke check, so the test suite also requires Windows.
+Tests include an STA-thread WPF smoke check for theme/bindings, minimum layout, and selectable text/Copy command availability, so the test suite also requires Windows. The Copy check does not change the clipboard.
 
 ## Using the viewer
 
@@ -48,9 +50,11 @@ The loader is intended for files of a few MB and uses in-memory byte and text bu
 
 ### FlaUI UI tests
 
-`SerilogExplorer.UiTests` uses FlaUI.UIA3 to launch and inspect the real application. It covers startup and shutdown, configuration errors, native file selection, row selection and detail tabs, refresh, failed reads and recovery, empty/unrecognized files, filter controls and counts, invalid-date recovery, filtering a few-megabyte virtualized grid, and reading the viewer's active diagnostic log. The project builds and copies the application automatically; each test runs a temporary copy so configuration failure tests leave the built application unchanged.
+`SerilogExplorer.UiTests` uses FlaUI.UIA3 to launch and inspect the real application. It covers startup and shutdown, configuration errors, native file selection, row selection and detail tabs, refresh, failed reads and recovery, empty/unrecognized files, filter controls and counts, invalid-date recovery, filtering and keyboard scrolling through a few-megabyte virtualized grid, keyboard shortcuts/navigation, divider resizing, minimum window size, and reading the viewer's active diagnostic log. The project builds and copies the application automatically; each test runs a temporary copy so configuration failure tests leave the built application unchanged.
 
 Run UI tests on an unlocked, interactive Windows desktop. They open windows and briefly bring them to the foreground. Tests run serially within the UI test project and close only the processes they launch. Screenshots can be affected by other windows covering the app, so avoid interacting with the desktop while they run.
+
+For acceptance, run the two test projects sequentially using the commands below so the desktop checks do not compete for focus.
 
 ```powershell
 # Unit tests and the in-process WPF smoke check

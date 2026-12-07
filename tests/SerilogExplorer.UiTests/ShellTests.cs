@@ -127,6 +127,17 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(1, grid.Patterns.Grid.Pattern.RowCount.Value);
             FindElement(window, "ClearFilters").AsButton().Invoke();
             WaitForStatus(window, $"Entries: {count:N0} / {count:N0} | Warnings: 0");
+            var firstCell = grid.AsGrid().Rows[0].Cells[0];
+            firstCell.Focus();
+            Retry.WhileFalse(() => firstCell.Properties.HasKeyboardFocus.ValueOrDefault,
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.HOME);
+            Retry.WhileFalse(() => FindElement(window, "EntryMessage").AsTextBox().Text.StartsWith("Entry 0 ", StringComparison.Ordinal),
+                timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true);
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.END);
+            Retry.WhileFalse(() => FindElement(window, "EntryMessage").AsTextBox().Text.StartsWith("Entry 2999 ", StringComparison.Ordinal),
+                timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true);
+            Assert.InRange(grid.FindAllChildren(cf => cf.ByControlType(ControlType.DataItem)).Length, 1, 100);
             OpenFile(application, automation, window, path: null);
             WaitForStatus(window, $"Entries: {count:N0} / {count:N0} | Warnings: 0");
         });
@@ -277,9 +288,70 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         });
     }
 
-    private static void OpenFile(Application application, UIA3Automation automation, Window window, string? path)
+    [Fact]
+    public void KeyboardShortcutsNavigationAndMinimumWindowRemainUsable()
     {
-        FindElement(window, "OpenLogFile").AsButton().Invoke();
+        RunScenario(nameof(KeyboardShortcutsNavigationAndMinimumWindowRemainUsable), false, (application, automation, window) =>
+        {
+            var path = Path.Combine(applicationDirectory, "keyboard.log");
+            File.WriteAllText(path, Entry("first keyboard entry") + Entry("second keyboard entry"));
+            OpenFile(application, automation, window, path, useKeyboardShortcut: true);
+            WaitForStatus(window, "Entries: 2 / 2 | Warnings: 0");
+            var firstCell = FindElement(window, "EntriesGrid").AsGrid().Rows[0].Cells[0];
+            firstCell.Focus();
+            Retry.WhileFalse(() => firstCell.Properties.HasKeyboardFocus.ValueOrDefault,
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            Keyboard.Type(VirtualKeyShort.DOWN);
+            Retry.WhileFalse(() => FindElement(window, "EntryMessage").AsTextBox().Text.Contains("second keyboard entry"),
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+
+            File.AppendAllText(path, Entry("third keyboard entry"));
+            Keyboard.Type(VirtualKeyShort.F5);
+            WaitForStatus(window, "Entries: 3 / 3 | Warnings: 0");
+            var search = FindElement(window, "SearchText");
+            search.Focus();
+            Retry.WhileFalse(() => search.Properties.HasKeyboardFocus.ValueOrDefault,
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            Keyboard.Type(VirtualKeyShort.TAB);
+            Retry.WhileFalse(() => FindElement(window, "StartTime").Properties.HasKeyboardFocus.ValueOrDefault,
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            var splitter = window.FindFirstDescendant(cf => cf.ByName("Resize entry list and details"));
+            Assert.NotNull(splitter);
+            splitter.Focus();
+            Retry.WhileFalse(() => splitter.Properties.HasKeyboardFocus.ValueOrDefault,
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            var originalGridHeight = FindElement(window, "EntriesGrid").BoundingRectangle.Height;
+            Keyboard.Type(VirtualKeyShort.UP);
+            Retry.WhileFalse(() => FindElement(window, "EntriesGrid").BoundingRectangle.Height != originalGridHeight,
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            var initialBounds = window.BoundingRectangle;
+            var minimumWidth = initialBounds.Width * 760.0 / 1200;
+            var minimumHeight = initialBounds.Height * 600.0 / 800;
+            window.Patterns.Transform.Pattern.Resize(minimumWidth, minimumHeight);
+            Retry.WhileFalse(() => window.BoundingRectangle.Width <= minimumWidth + 2 && window.BoundingRectangle.Height <= minimumHeight + 2,
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            Assert.True(FindElement(window, "OpenLogFile").IsEnabled);
+            Assert.True(FindElement(window, "RefreshLogFile").IsEnabled);
+            Assert.False(FindElement(window, "SearchText").IsOffscreen);
+            Assert.False(FindElement(window, "ViewerStatus").IsOffscreen);
+        });
+    }
+
+    private static void OpenFile(Application application, UIA3Automation automation, Window window, string? path,
+        bool useKeyboardShortcut = false)
+    {
+        if (useKeyboardShortcut)
+        {
+            var search = FindElement(window, "SearchText");
+            search.Focus();
+            Retry.WhileFalse(() => search.Properties.HasKeyboardFocus.ValueOrDefault,
+                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_O);
+        }
+        else
+        {
+            FindElement(window, "OpenLogFile").AsButton().Invoke();
+        }
         // Native dialog creation can transiently time out in the UIA provider.
         // Retry the lookup; never treat a provider failure as a closed dialog.
         var dialog = Retry.WhileNull(FindDialog,
