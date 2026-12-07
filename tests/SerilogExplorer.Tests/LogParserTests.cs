@@ -3,8 +3,12 @@ using SerilogExplorer.Core;
 
 namespace SerilogExplorer.Tests;
 
+/// <summary>Tests plain-text entry recognition, source preservation, and diagnostics.</summary>
 public sealed class LogParserTests
 {
+    /// <summary>Verifies: recognizes exact template and all levels.</summary>
+    /// <param name="level">The rendered full level name in the input header.</param>
+    /// <param name="expected">The expected parsed Serilog severity.</param>
     [Theory]
     [InlineData("Verbose", LogEventLevel.Verbose)]
     [InlineData("Debug", LogEventLevel.Debug)]
@@ -31,6 +35,8 @@ public sealed class LogParserTests
         Assert.Empty(result.UnrecognizedText);
     }
 
+    /// <summary>Verifies: preserves multiline text whitespace and source locations.</summary>
+    /// <param name="newline">The source line-ending sequence to preserve exactly.</param>
     [Theory]
     [InlineData("\n")]
     [InlineData("\r\n")]
@@ -57,6 +63,8 @@ public sealed class LogParserTests
         Assert.Empty(result.Diagnostics);
     }
 
+    /// <summary>Verifies: malformed header is retained and subsequent valid entry still parses.</summary>
+    /// <param name="malformed">The header-like input that must be retained with a warning.</param>
     [Theory]
     [InlineData("[2026/02/30 01:02:03 Error] : Source : Invalid date")]
     [InlineData("[2026/12/02 25:02:03 Error] : Source : Invalid hour")]
@@ -84,6 +92,7 @@ public sealed class LogParserTests
         Assert.Equal(text, string.Concat(result.Entries.Select(entry => entry.RawText)));
     }
 
+    /// <summary>Verifies: retains leading and wholly unrecognized content.</summary>
     [Fact]
     public void RetainsLeadingAndWhollyUnrecognizedContent()
     {
@@ -106,6 +115,7 @@ public sealed class LogParserTests
         Assert.Contains(unrecognized.Diagnostics, warning => warning.Kind == LogDiagnosticKind.UnrecognizedContent && warning.EndLine == 3);
     }
 
+    /// <summary>Verifies: empty input is a valid empty result.</summary>
     [Fact]
     public void EmptyInputIsAValidEmptyResult()
     {
@@ -116,6 +126,7 @@ public sealed class LogParserTests
         Assert.Empty(result.OriginalText);
     }
 
+    /// <summary>Verifies: valid header in multiline text starts another entry as documented.</summary>
     [Fact]
     public void ValidHeaderInMultilineTextStartsAnotherEntryAsDocumented()
     {
@@ -123,6 +134,7 @@ public sealed class LogParserTests
         Assert.Equal(2, new LogParser().Parse(header + "\n" + header).Entries.Length);
     }
 
+    /// <summary>Verifies: timestamp parsing does not depend on current culture.</summary>
     [Fact]
     public void TimestampParsingDoesNotDependOnCurrentCulture()
     {
@@ -139,6 +151,7 @@ public sealed class LogParserTests
         }
     }
 
+    /// <summary>Verifies: rejects null and honors cancellation.</summary>
     [Fact]
     public void RejectsNullAndHonorsCancellation()
     {

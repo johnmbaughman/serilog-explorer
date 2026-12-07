@@ -7,6 +7,12 @@ namespace SerilogExplorer.Core;
 /// <summary>Parses only the application's configured plain-text Serilog template.</summary>
 public sealed class LogParser
 {
+    /// <summary>Parses the configured plain-text layout while preserving raw text, continuation lines, and unrecognized content.</summary>
+    /// <param name="text">The complete decoded input to parse.</param>
+    /// <param name="cancellationToken">A token checked during line scanning.</param>
+    /// <returns>Entries in file order and diagnostics with one-based source locations.</returns>
+    /// <exception cref="ArgumentNullException">The input text is null.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public LogParseResult Parse(string text, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);

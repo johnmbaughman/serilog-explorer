@@ -6,8 +6,10 @@ using SerilogExplorer.Core;
 
 namespace SerilogExplorer.Tests;
 
+/// <summary>Tests exact-level, timestamp, and literal-text filtering.</summary>
 public sealed class LogFilterTests
 {
+    /// <summary>Verifies: default filters keep every entry in file order without changing it.</summary>
     [Fact]
     public void DefaultFiltersKeepEveryEntryInFileOrderWithoutChangingIt()
     {
@@ -25,6 +27,8 @@ public sealed class LogFilterTests
         }
     }
 
+    /// <summary>Verifies: level selection uses exact levels.</summary>
+    /// <param name="level">The exact Serilog severity selected by the filter.</param>
     [Theory]
     [InlineData(LogEventLevel.Verbose)]
     [InlineData(LogEventLevel.Debug)]
@@ -38,6 +42,7 @@ public sealed class LogFilterTests
         Assert.Equal(level, Assert.Single(filtered).Level);
     }
 
+    /// <summary>Verifies: multiple levels are a union and empty selection matches nothing.</summary>
     [Fact]
     public void MultipleLevelsAreAUnionAndEmptySelectionMatchesNothing()
     {
@@ -48,6 +53,10 @@ public sealed class LogFilterTests
         Assert.Empty(Create(levels: []).Apply(entries));
     }
 
+    /// <summary>Verifies: time bounds are inclusive optional and do not reorder entries.</summary>
+    /// <param name="start">The lower timestamp-bound input under test.</param>
+    /// <param name="end">The upper timestamp-bound input under test.</param>
+    /// <param name="count">The expected number of matching entries.</param>
     [Theory]
     [InlineData("2026/12/02 10:00:02", "2026/12/02 10:00:03", 3)]
     [InlineData("2026/12/02 10:00:02", "2026/12/02 10:00:02", 2)]
@@ -70,6 +79,9 @@ public sealed class LogFilterTests
         }
     }
 
+    /// <summary>Verifies: search is a literal case insensitive substring of the complete raw entry.</summary>
+    /// <param name="search">The literal search text to apply to complete raw entries.</param>
+    /// <param name="count">The expected number of matching entries.</param>
     [Theory]
     [InlineData("service.api", 2)]
     [InlineData("NEEDLE", 1)]
@@ -86,6 +98,7 @@ public sealed class LogFilterTests
         Assert.Equal(count, filtered.Length);
     }
 
+    /// <summary>Verifies: active filters combine with and.</summary>
     [Fact]
     public void ActiveFiltersCombineWithAnd()
     {
@@ -96,6 +109,10 @@ public sealed class LogFilterTests
         Assert.Equal(LogEventLevel.Information, Assert.Single(filtered).Level);
     }
 
+    /// <summary>Verifies: invalid bounds cannot produce an applicable filter.</summary>
+    /// <param name="start">The lower timestamp-bound input under test.</param>
+    /// <param name="end">The upper timestamp-bound input under test.</param>
+    /// <param name="message">The expected validation-message fragment.</param>
     [Theory]
     [InlineData("not a date", "", "From")]
     [InlineData("2026/02/29 10:00:00", "", "From")]
@@ -112,6 +129,7 @@ public sealed class LogFilterTests
         Assert.Contains(message, error);
     }
 
+    /// <summary>Verifies: date parsing and search are culture independent.</summary>
     [Fact]
     public void DateParsingAndSearchAreCultureIndependent()
     {
@@ -129,6 +147,7 @@ public sealed class LogFilterTests
         }
     }
 
+    /// <summary>Verifies: selected levels are captured and empty snapshots are valid.</summary>
     [Fact]
     public void SelectedLevelsAreCapturedAndEmptySnapshotsAreValid()
     {
@@ -148,8 +167,10 @@ public sealed class LogFilterTests
     }
 }
 
+/// <summary>Provides a shared multi-level, out-of-time-order fixture for filter tests.</summary>
 internal static class FilterTestData
 {
+    /// <summary>The representative raw fixture, including source context, multiline content, and literal search markers.</summary>
     public const string Text = "[2026/12/02 10:00:03 Error] : Service.API : FIRST failure\nSystem.InvalidOperationException: Needle\n   at Demo.Method()\n\n"
         + "[2026/12/02 10:00:01 Warning] : Worker.Beta : beta [.*]\n\n"
         + "[2026/12/02 10:00:02 Information] : Service.API : alpha message\n\n"
@@ -157,6 +178,10 @@ internal static class FilterTestData
         + "[2026/12/02 10:00:02 Debug] : Worker : literal [.*] marker\n\n"
         + "[2026/12/02 10:00:04 Fatal] : Worker : end\n\n";
 
+    /// <summary>Creates a parsed snapshot for filter and view-model tests.</summary>
+    /// <param name="path">The synthetic file identity to attach to the snapshot.</param>
+    /// <param name="text">The decoded log content to parse and measure as UTF-8.</param>
+    /// <returns>A snapshot containing the supplied text and its parsed entries.</returns>
     public static LogSnapshot Snapshot(string path = "filter.log", string text = Text)
         => new(path, Encoding.UTF8.GetByteCount(text), Encoding.UTF8.GetByteCount(text), new LogParser().Parse(text));
 }

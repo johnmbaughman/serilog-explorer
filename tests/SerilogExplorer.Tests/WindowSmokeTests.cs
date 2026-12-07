@@ -10,8 +10,10 @@ using SerilogExplorer.Core;
 
 namespace SerilogExplorer.Tests;
 
+/// <summary>Tests WPF theme initialization, bindings, and minimum-size layout.</summary>
 public sealed class WindowSmokeTests
 {
+    /// <summary>Verifies: window supports theme bindings minimum layout and copyable details.</summary>
     [Fact]
     public void WindowSupportsThemeBindingsMinimumLayoutAndCopyableDetails()
     {

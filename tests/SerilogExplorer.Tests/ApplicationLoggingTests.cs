@@ -7,12 +7,14 @@ using SerilogExplorer.Core;
 
 namespace SerilogExplorer.Tests;
 
+/// <summary>Tests configured diagnostic logging and logging setup failures.</summary>
 public sealed class ApplicationLoggingTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "SerilogExplorer.Tests", Guid.NewGuid().ToString("N"));
 
     private static string ConfigurationPath => Path.Combine(AppContext.BaseDirectory, "appsettings.json");
 
+    /// <summary>Verifies: configured logger writes template context and exception and releases file.</summary>
     [Fact]
     public void ConfiguredLoggerWritesTemplateContextAndExceptionAndReleasesFile()
     {
@@ -33,6 +35,7 @@ public sealed class ApplicationLoggingTests : IDisposable
         using var exclusive = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }
 
+    /// <summary>Verifies: configured logger uses debug minimum level.</summary>
     [Fact]
     public void ConfiguredLoggerUsesDebugMinimumLevel()
     {
@@ -41,6 +44,7 @@ public sealed class ApplicationLoggingTests : IDisposable
         Assert.False(logger.IsEnabled(LogEventLevel.Verbose));
     }
 
+    /// <summary>Verifies: missing configuration fails instead of silently starting without logging.</summary>
     [Fact]
     public void MissingConfigurationFailsInsteadOfSilentlyStartingWithoutLogging()
     {
@@ -48,6 +52,7 @@ public sealed class ApplicationLoggingTests : IDisposable
             Path.Combine(_directory, "missing.json"), _directory));
     }
 
+    /// <summary>Verifies: malformed configuration fails and corrected configuration can be retried.</summary>
     [Fact]
     public void MalformedConfigurationFailsAndCorrectedConfigurationCanBeRetried()
     {
@@ -65,6 +70,8 @@ public sealed class ApplicationLoggingTests : IDisposable
         Assert.Contains("Retry succeeded", File.ReadAllText(Assert.Single(Directory.GetFiles(_directory, "*.log"))));
     }
 
+    /// <summary>Verifies: invalid configured file name is rejected.</summary>
+    /// <param name="path">The invalid configured diagnostic file name to reject.</param>
     [Theory]
     [InlineData("../outside.log")]
     [InlineData("C:/outside.log")]
@@ -79,6 +86,7 @@ public sealed class ApplicationLoggingTests : IDisposable
         Assert.Empty(Directory.GetFiles(_directory, "*.log"));
     }
 
+    /// <summary>Verifies: file blocking log directory produces io failure.</summary>
     [Fact]
     public void FileBlockingLogDirectoryProducesIoFailure()
     {
@@ -90,6 +98,7 @@ public sealed class ApplicationLoggingTests : IDisposable
         Assert.Equal("Keep this content", File.ReadAllText(blockedPath));
     }
 
+    /// <summary>Deletes temporary files created by this fixture.</summary>
     public void Dispose()
     {
         if (Directory.Exists(_directory))

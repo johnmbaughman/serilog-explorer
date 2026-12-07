@@ -6,8 +6,10 @@ using SerilogExplorer.Core;
 
 namespace SerilogExplorer;
 
+/// <summary>Owns WPF startup, diagnostic logging, settings initialization, and orderly shutdown.</summary>
 public partial class App : Application
 {
+    /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -66,6 +68,7 @@ public partial class App : Application
         return dialog.ShowDialog(MainWindow) == true ? dialog.FileName : null;
     }
 
+    /// <inheritdoc />
     protected override void OnExit(ExitEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);

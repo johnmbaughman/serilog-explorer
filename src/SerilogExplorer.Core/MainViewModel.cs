@@ -18,6 +18,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private LogFilter _appliedFilter;
     private bool _changingFilters;
 
+    /// <summary>Creates the viewer state and its generated commands; use it on the UI thread.</summary>
+    /// <param name="selectFile">Selects a log path, or returns null when selection is canceled.</param>
+    /// <param name="loadSnapshot">Loads a selected path using the supplied cancellation token.</param>
+    /// <param name="logger">Receives operation summaries and failures without logging individual displayed entries.</param>
     public MainViewModel(Func<string?> selectFile,
         Func<string, CancellationToken, Task<LogSnapshot>> loadSnapshot, ILogger logger)
     {
@@ -37,68 +41,90 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _appliedFilter = initialFilter!;
     }
 
+    /// <summary>Gets the application's window title.</summary>
     public string Title => "Serilog Explorer";
 
+    /// <summary>Gets the observable choices for all six exact Serilog severities.</summary>
     public ImmutableArray<LogLevelSelection> Levels { get; }
 
+    /// <summary>Gets the entries matching the last valid filters, in file order.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MatchingEntryCount), nameof(HasEntries), nameof(Status), nameof(Description))]
     public partial ImmutableArray<LogEntry> VisibleEntries { get; private set; } = [];
 
+    /// <summary>Gets the number of entries currently visible after filtering.</summary>
     public int MatchingEntryCount => VisibleEntries.Length;
 
+    /// <summary>Gets the number of parsed entries in the loaded snapshot.</summary>
     public int TotalEntryCount => Entries.Length;
 
+    /// <summary>Gets or sets the case-insensitive literal search text for complete raw entries.</summary>
     [ObservableProperty]
     public partial string SearchText { get; set; } = "";
 
+    /// <summary>Gets or sets the optional inclusive lower timestamp bound as written in the log.</summary>
     [ObservableProperty]
     public partial string StartText { get; set; } = "";
 
+    /// <summary>Gets or sets the optional inclusive upper timestamp bound as written in the log.</summary>
     [ObservableProperty]
     public partial string EndText { get; set; } = "";
 
+    /// <summary>Gets validation feedback while the last valid filters remain applied.</summary>
     [ObservableProperty]
     public partial string FilterError { get; private set; } = "";
 
+    /// <summary>Gets the last successfully loaded snapshot, retained when another load fails.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Entries), nameof(Diagnostics), nameof(UnrecognizedText),
         nameof(CurrentFilePath), nameof(WarningSummary), nameof(TotalEntryCount), nameof(Status), nameof(Description))]
     public partial LogSnapshot? Snapshot { get; private set; }
 
+    /// <summary>Gets all parsed entries from the loaded snapshot, before filtering.</summary>
     public ImmutableArray<LogEntry> Entries => Snapshot?.Content.Entries ?? [];
 
+    /// <summary>Gets parsing and file-change warnings for the loaded snapshot.</summary>
     public ImmutableArray<LogDiagnostic> Diagnostics => Snapshot?.Content.Diagnostics ?? [];
 
+    /// <summary>Gets source content before the first recognized entry.</summary>
     public string UnrecognizedText => Snapshot?.Content.UnrecognizedText ?? "";
 
+    /// <summary>Gets the loaded file path, or a placeholder when no file is selected.</summary>
     public string CurrentFilePath => Snapshot?.FilePath ?? "No file selected";
 
+    /// <summary>Gets whether the filtered view contains any entries.</summary>
     public bool HasEntries => !VisibleEntries.IsEmpty;
 
+    /// <summary>Gets a warning-count summary, or an empty string when there are no warnings.</summary>
     public string WarningSummary => Diagnostics.IsEmpty ? ""
         : $"Warnings: {Diagnostics.Length:N0}. Inspect the Warnings and Unrecognized text tabs.";
 
+    /// <summary>Gets loading state or matching/total entry and warning counts.</summary>
     public string Status => IsBusy ? "Loading snapshot…"
         : Snapshot is null ? "No log file loaded"
             : $"Entries: {MatchingEntryCount:N0} / {TotalEntryCount:N0} | Warnings: {Diagnostics.Length:N0}";
 
+    /// <summary>Gets explanatory text for loading, empty, unrecognized, or zero-match states.</summary>
     public string Description => Snapshot is null
         ? IsBusy ? "Reading the selected log file…" : "Open a log file to browse its entries."
         : HasEntries ? "" : !Entries.IsEmpty ? "No entries match the current filters."
             : Snapshot.Content.OriginalText.Length == 0 ? "This file is empty."
                 : "No supported entries found. Inspect the Warnings and Unrecognized text tabs.";
 
+    /// <summary>Gets the selected entry's inclusive source line range, or a selection prompt.</summary>
     public string SelectedEntryLocation => SelectedEntry is { } entry
         ? $"Lines {entry.StartLine:N0}–{entry.EndLine:N0}" : "Select an entry to inspect its details.";
 
+    /// <summary>Gets or sets the entry displayed in the details and raw-entry panes.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectedEntryLocation))]
     public partial LogEntry? SelectedEntry { get; set; }
 
+    /// <summary>Gets the latest file-operation error while retaining the displayed snapshot.</summary>
     [ObservableProperty]
     public partial string ErrorMessage { get; private set; } = "";
 
+    /// <summary>Gets whether selection or loading is in progress and conflicting commands are disabled.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Status), nameof(Description))]
     [NotifyCanExecuteChangedFor(nameof(OpenCommand), nameof(RefreshCommand), nameof(ClearFiltersCommand))]
@@ -269,6 +295,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ApplyFilters();
     }
 
+    /// <summary>Cancels active loading, releases subscriptions and lifetime resources, and disables commands; repeated calls are safe.</summary>
     public void Dispose()
     {
         if (_disposed)

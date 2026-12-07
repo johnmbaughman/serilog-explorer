@@ -6,8 +6,10 @@ using SerilogExplorer.Core;
 
 namespace SerilogExplorer.Tests;
 
+/// <summary>Tests serialized file operations, displayed state, and command availability.</summary>
 public sealed class MainViewModelTests
 {
+    /// <summary>Verifies: initial state identifies application and does not claim a file is loaded.</summary>
     [Fact]
     public void InitialStateIdentifiesApplicationAndDoesNotClaimAFileIsLoaded()
     {
@@ -22,6 +24,8 @@ public sealed class MainViewModelTests
         Assert.False(viewModel.RefreshCommand.CanExecute(null));
     }
 
+    /// <summary>Verifies: open publishes snapshot warnings selection and notifications.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task OpenPublishesSnapshotWarningsSelectionAndNotifications()
     {
@@ -50,6 +54,8 @@ public sealed class MainViewModelTests
         Assert.Equal("Lines 4–5", viewModel.SelectedEntryLocation);
     }
 
+    /// <summary>Verifies: refresh uses current path and replaces snapshot without opening picker.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task RefreshUsesCurrentPathAndReplacesSnapshotWithoutOpeningPicker()
     {
@@ -73,6 +79,9 @@ public sealed class MainViewModelTests
         Assert.Equal("Entries: 2 / 2 | Warnings: 0", viewModel.Status);
     }
 
+    /// <summary>Verifies: failed open or refresh retains displayed state and retry recovers.</summary>
+    /// <param name="openNewFile">Whether to exercise Open instead of Refresh.</param>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -119,6 +128,8 @@ public sealed class MainViewModelTests
         Assert.Equal("Entries: 1 / 1 | Warnings: 0", viewModel.Status);
     }
 
+    /// <summary>Verifies: picker cancellation leaves snapshot selection and existing error unchanged.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task PickerCancellationLeavesSnapshotSelectionAndExistingErrorUnchanged()
     {
@@ -153,6 +164,8 @@ public sealed class MainViewModelTests
         Assert.False(viewModel.IsBusy);
     }
 
+    /// <summary>Verifies: shared busy guard prevents overlapping commands and stale results.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task SharedBusyGuardPreventsOverlappingCommandsAndStaleResults()
     {
@@ -183,6 +196,11 @@ public sealed class MainViewModelTests
         Assert.True(viewModel.RefreshCommand.CanExecute(null));
     }
 
+    /// <summary>Verifies: empty and unrecognized snapshots have useful states.</summary>
+    /// <param name="text">The input log content for this scenario.</param>
+    /// <param name="description">The expected explanation of the resulting viewer state.</param>
+    /// <param name="warnings">The expected number of diagnostics.</param>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Theory]
     [InlineData("", "This file is empty.", 0)]
     [InlineData("not a supported entry", "No supported entries found", 1)]
@@ -201,6 +219,8 @@ public sealed class MainViewModelTests
         Assert.True(viewModel.RefreshCommand.CanExecute(null));
     }
 
+    /// <summary>Verifies: picker failure is reported and commands recover.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task PickerFailureIsReportedAndCommandsRecover()
     {
@@ -216,6 +236,8 @@ public sealed class MainViewModelTests
         Assert.False(viewModel.RefreshCommand.CanExecute(null));
     }
 
+    /// <summary>Verifies: closing cancels pending load and does not publish late results.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task ClosingCancelsPendingLoadAndDoesNotPublishLateResults()
     {
@@ -241,6 +263,8 @@ public sealed class MainViewModelTests
         Assert.False(viewModel.RefreshCommand.CanExecute(null));
     }
 
+    /// <summary>Verifies: load cancellation keeps previous snapshot and commands recover.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task LoadCancellationKeepsPreviousSnapshotAndCommandsRecover()
     {
@@ -261,6 +285,8 @@ public sealed class MainViewModelTests
     private static MainViewModel Create(Func<string?> picker, Func<string, CancellationToken, Task<LogSnapshot>> loader)
         => new(picker, loader, Mock.Of<ILogger>());
 
+    /// <summary>Verifies: pending refresh keeps previous rows and selection and rejects new open.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task PendingRefreshKeepsPreviousRowsAndSelectionAndRejectsNewOpen()
     {
@@ -289,6 +315,8 @@ public sealed class MainViewModelTests
         Assert.Equal(updated.Content.Entries[0], viewModel.SelectedEntry);
     }
 
+    /// <summary>Verifies: initial load failure keeps empty state and allows new open.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task InitialLoadFailureKeepsEmptyStateAndAllowsNewOpen()
     {

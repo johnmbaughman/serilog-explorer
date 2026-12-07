@@ -7,6 +7,7 @@ public sealed class LogSnapshotLoader
 {
     private readonly Func<string, Stream> _openRead;
 
+    /// <summary>Creates a loader that opens read-only files with read/write/delete sharing.</summary>
     public LogSnapshotLoader() : this(path => new FileStream(path, new FileStreamOptions
     {
         Mode = FileMode.Open,
@@ -19,11 +20,19 @@ public sealed class LogSnapshotLoader
 
     // A stream-opening seam lets tests inject read failures and file mutations
     // deterministically without adding a general-purpose file-system abstraction.
+    /// <summary>Creates a loader with an injected stream opener for deterministic read-failure and mutation tests.</summary>
+    /// <param name="openRead">Opens the readable, seekable stream owned and disposed by each load.</param>
     internal LogSnapshotLoader(Func<string, Stream> openRead)
     {
         _openRead = openRead;
     }
 
+    /// <summary>Reads and parses a snapshot off the caller's UI thread, bounded by the initially captured file length.</summary>
+    /// <param name="path">The log path to resolve and open; shared writers may continue writing.</param>
+    /// <param name="cancellationToken">A token that cancels opening, reading, or parsing.</param>
+    /// <returns>The decoded snapshot, including warnings for detected file changes.</returns>
+    /// <exception cref="LogFileLoadException">Opening, reading, decoding, or parsing failed.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public Task<LogSnapshot> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -135,6 +144,9 @@ public sealed class LogSnapshotLoader
 
     private sealed record FileStamp(DateTime Created, DateTime Written)
     {
+        /// <summary>Captures creation and last-write times from the opened handle rather than a potentially replaced path.</summary>
+        /// <param name="file">The open file stream whose metadata is sampled.</param>
+        /// <returns>The handle's creation and last-write timestamps in UTC.</returns>
         public static FileStamp FromHandle(FileStream file) => new(
             File.GetCreationTimeUtc(file.SafeFileHandle), File.GetLastWriteTimeUtc(file.SafeFileHandle));
     }

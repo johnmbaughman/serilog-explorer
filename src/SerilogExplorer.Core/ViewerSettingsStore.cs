@@ -21,24 +21,41 @@ public sealed class ViewerSettingsStore
     private readonly string _path;
     private readonly Action<string, string, bool> _commit;
 
+    /// <summary>Creates a store for a settings file and its stable companion lock file.</summary>
+    /// <param name="path">The settings path to resolve; its parent directory must already exist.</param>
     public ViewerSettingsStore(string path) : this(path, CommitFile)
     {
     }
 
+    /// <summary>Creates a store with an injected atomic-commit operation for deterministic failure tests.</summary>
+    /// <param name="settingsPath">The settings file path to resolve.</param>
+    /// <param name="atomicCommit">Commits the temporary file to the destination; the flag indicates whether the destination existed.</param>
     internal ViewerSettingsStore(string settingsPath, Action<string, string, bool> atomicCommit)
     {
         _path = Path.GetFullPath(settingsPath);
         _commit = atomicCommit;
     }
 
+    /// <summary>Loads current settings under the exclusive lock, seeding defaults only when the file is missing.</summary>
+    /// <returns>The validated saved settings.</returns>
+    /// <exception cref="InvalidDataException">The existing document is invalid; it is preserved.</exception>
+    /// <exception cref="IOException">The lock, read, or atomic save failed; the operation may be retried.</exception>
     public ViewerSettings LoadOrCreate() => Transact(null);
 
+    /// <summary>Adds a template after trimming its name and rechecking catalog invariants under the settings lock.</summary>
+    /// <param name="template">The new name and output text; an existing name cannot be reused ignoring case.</param>
+    /// <returns>The latest settings with the new template saved.</returns>
     public ViewerSettings AddTemplate(LogTemplate template) => Transact(settings =>
         settings with
         {
             Templates = settings.Templates.Add(Normalize(template))
         });
 
+    /// <summary>Updates a template and renames its history associations in one transaction.</summary>
+    /// <param name="original">The exact saved definition expected to still exist; stale edits are rejected.</param>
+    /// <param name="replacement">The replacement name and output text; the name is trimmed before validation.</param>
+    /// <returns>The latest settings with the edited definition and updated associations.</returns>
+    /// <exception cref="IOException">The original definition changed or was deleted, or persistence failed.</exception>
     public ViewerSettings UpdateTemplate(LogTemplate original, LogTemplate replacement) => Transact(settings =>
     {
         int index = FindOriginal(settings, original);
@@ -57,6 +74,9 @@ public sealed class ViewerSettingsStore
         };
     });
 
+    /// <summary>Deletes an unchanged template and clears its associations while retaining recent paths.</summary>
+    /// <param name="original">The exact saved definition expected to still exist; stale deletions are rejected.</param>
+    /// <returns>The latest settings with the template removed.</returns>
     public ViewerSettings DeleteTemplate(LogTemplate original) => Transact(settings =>
     {
         int index = FindOriginal(settings, original);
@@ -74,6 +94,9 @@ public sealed class ViewerSettingsStore
         };
     });
 
+    /// <summary>Prepares an unsaved clone using the lowest available positive numeric name suffix.</summary>
+    /// <param name="sourceName">The source catalog name, matched case-insensitively; existing clone suffixes are stripped.</param>
+    /// <returns>A copied definition named with a suffix such as Name (1); saving must recheck uniqueness.</returns>
     public LogTemplate CreateClone(string sourceName)
     {
         ViewerSettings settings = LoadOrCreate();
@@ -91,6 +114,10 @@ public sealed class ViewerSettingsStore
         };
     }
 
+    /// <summary>Records a successfully read file and its folder, deduplicating paths and retaining the latest 20 of each.</summary>
+    /// <param name="filePath">The opened log path to normalize; this operation does not read or verify the file.</param>
+    /// <param name="templateName">An existing catalog name to associate with the file.</param>
+    /// <returns>The latest settings with the file and its folder moved to the front of history.</returns>
     public ViewerSettings RecordOpen(string filePath, string templateName) => Transact(settings =>
     {
         LogTemplate template = settings.Templates.FirstOrDefault(item => _names.Equals(item.Name, templateName))

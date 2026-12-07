@@ -14,12 +14,15 @@ using Xunit.Abstractions;
 
 namespace SerilogExplorer.UiTests;
 
+/// <summary>Tests real-process WPF workflows through FlaUI on an interactive desktop.</summary>
+/// <param name="output">Receives per-scenario artifact paths and diagnostic messages.</param>
 [Trait("Category", "UI")]
 public sealed class ShellTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _applicationDirectory = Path.Combine(
         Path.GetTempPath(), "SerilogExplorer.UiTests", Guid.NewGuid().ToString("N"));
 
+    /// <summary>Verifies: shell displays initial state and closes normally.</summary>
     [Fact]
     public void ShellDisplaysInitialStateAndClosesNormally()
     {
@@ -31,6 +34,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         });
     }
 
+    /// <summary>Verifies: corrupt viewer settings warn and keep viewer usable.</summary>
     [Fact]
     public void CorruptViewerSettingsWarnAndKeepViewerUsable()
     {
@@ -44,12 +48,14 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         }, malformedSettings: true);
     }
 
+    /// <summary>Verifies: malformed configuration shows error and exits with failure.</summary>
     [Fact]
     public void MalformedConfigurationShowsErrorAndExitsWithFailure()
     {
         RunScenario(nameof(MalformedConfigurationShowsErrorAndExitsWithFailure), malformedConfiguration: true);
     }
 
+    /// <summary>Verifies: viewer opens inspects refreshes and recovers from load failures.</summary>
     [Fact]
     public void ViewerOpensInspectsRefreshesAndRecoversFromLoadFailures()
     {
@@ -108,6 +114,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         });
     }
 
+    /// <summary>Verifies: empty and unrecognized files remain inspectable.</summary>
     [Fact]
     public void EmptyAndUnrecognizedFilesRemainInspectable()
     {
@@ -128,6 +135,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         });
     }
 
+    /// <summary>Verifies: few megabyte file uses virtualized grid and remains interactive.</summary>
     [Fact]
     public void FewMegabyteFileUsesVirtualizedGridAndRemainsInteractive()
     {
@@ -171,6 +179,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         + "[2026/12/02 10:00:01 Warning] : Worker.Beta : beta\n\n"
         + "[2026/12/02 10:00:02 Debug] : Worker : alpha debug\n\n";
 
+    /// <summary>Verifies: filters combine preserve selection and keep warnings inspectable.</summary>
     [Fact]
     public void FiltersCombinePreserveSelectionAndKeepWarningsInspectable()
     {
@@ -245,6 +254,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         });
     }
 
+    /// <summary>Verifies: invalid date input recovers and filters persist through refresh and read failure.</summary>
     [Fact]
     public void InvalidDateInputRecoversAndFiltersPersistThroughRefreshAndReadFailure()
     {
@@ -282,6 +292,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         });
     }
 
+    /// <summary>Verifies: viewer can read and refresh its own active diagnostic log.</summary>
     [Fact]
     public void ViewerCanReadAndRefreshItsOwnActiveDiagnosticLog()
     {
@@ -307,6 +318,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         });
     }
 
+    /// <summary>Verifies: keyboard shortcuts navigation and minimum window remain usable.</summary>
     [Fact]
     public void KeyboardShortcutsNavigationAndMinimumWindowRemainUsable()
     {
@@ -550,6 +562,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         }
     }
 
+    /// <summary>Deletes temporary files created by this fixture.</summary>
     public void Dispose()
     {
         if (Directory.Exists(_applicationDirectory))

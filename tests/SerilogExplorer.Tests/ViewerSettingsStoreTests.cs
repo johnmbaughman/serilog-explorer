@@ -4,12 +4,14 @@ using SerilogExplorer.Core;
 
 namespace SerilogExplorer.Tests;
 
+/// <summary>Tests template catalog persistence, history associations, and atomic-save failures.</summary>
 public sealed class ViewerSettingsStoreTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "SerilogExplorer-settings-" + Guid.NewGuid().ToString("N"));
     private readonly string _path;
     private readonly ViewerSettingsStore _store;
 
+    /// <summary>Creates an isolated settings file and store in a temporary directory.</summary>
     public ViewerSettingsStoreTests()
     {
         Directory.CreateDirectory(_directory);
@@ -17,6 +19,7 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         _store = new(_path);
     }
 
+    /// <summary>Verifies: missing file seeds defaults and has exact contract.</summary>
     [Fact]
     public void MissingFileSeedsDefaultsAndHasExactContract()
     {
@@ -29,6 +32,7 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.True(File.Exists(_path + ".lock"));
     }
 
+    /// <summary>Verifies: empty catalog remains empty.</summary>
     [Fact]
     public void EmptyCatalogRemainsEmpty()
     {
@@ -39,6 +43,7 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.Empty(new ViewerSettingsStore(_path).LoadOrCreate().Templates);
     }
 
+    /// <summary>Verifies: catalog changes maintain history and preserve text.</summary>
     [Fact]
     public void CatalogChangesMaintainHistoryAndPreserveText()
     {
@@ -55,6 +60,7 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.Single(deleted.History.Folders);
     }
 
+    /// <summary>Verifies: clones use lowest available suffix and remain unsaved.</summary>
     [Fact]
     public void ClonesUseLowestAvailableSuffixAndRemainUnsaved()
     {
@@ -69,6 +75,9 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => _store.CreateClone("missing"));
     }
 
+    /// <summary>Verifies: invalid catalog changes preserve file.</summary>
+    /// <param name="name">The invalid or duplicate template name to attempt to save.</param>
+    /// <param name="template">The output template text to attempt to save.</param>
     [Theory]
     [InlineData("serilog DEFAULT", "{Message}")]
     [InlineData(" ", "{Message}")]
@@ -81,6 +90,8 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.Equal(original, File.ReadAllBytes(_path));
     }
 
+    /// <summary>Verifies: invalid documents are never reset.</summary>
+    /// <param name="json">The malformed or inconsistent settings document that must be preserved.</param>
     [Theory]
     [InlineData("{")]
     [InlineData("null")]
@@ -98,6 +109,7 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.Equal(json, File.ReadAllText(_path));
     }
 
+    /// <summary>Verifies: history is normalized deduplicated bounded and persisted.</summary>
     [Fact]
     public void HistoryIsNormalizedDeduplicatedBoundedAndPersisted()
     {
@@ -117,6 +129,7 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(_path));
     }
 
+    /// <summary>Verifies: independent stores preserve changes and reject stale edits.</summary>
     [Fact]
     public void IndependentStoresPreserveChangesAndRejectStaleEdits()
     {
@@ -131,6 +144,7 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(_path));
     }
 
+    /// <summary>Verifies: invalid history references and duplicate paths are rejected.</summary>
     [Fact]
     public void InvalidHistoryReferencesAndDuplicatePathsAreRejected()
     {
@@ -147,6 +161,7 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.Throws<InvalidDataException>(() => _store.LoadOrCreate());
     }
 
+    /// <summary>Verifies: lock contention fails without changes and can retry.</summary>
     [Fact]
     public void LockContentionFailsWithoutChangesAndCanRetry()
     {
@@ -160,6 +175,7 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         Assert.Contains(new LogTemplate("New", "{Message}"), _store.AddTemplate(new("New", "{Message}")).Templates);
     }
 
+    /// <summary>Verifies: locked destination preserves file and cleans temporary files.</summary>
     [Fact]
     public void LockedDestinationPreservesFileAndCleansTemporaryFiles()
     {
@@ -174,6 +190,8 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         _store.AddTemplate(new("New", "{Message}"));
     }
 
+    /// <summary>Verifies: failed atomic commit preserves original and releases lock.</summary>
+    /// <param name="existing">Whether a valid settings file exists before the simulated commit failure.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -191,5 +209,6 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         _store.AddTemplate(new("New", "{Message}"));
     }
 
+    /// <summary>Deletes temporary files created by this fixture.</summary>
     public void Dispose() => Directory.Delete(_directory, true);
 }

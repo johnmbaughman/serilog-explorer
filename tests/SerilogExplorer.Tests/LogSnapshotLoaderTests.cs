@@ -7,11 +7,15 @@ using SerilogExplorer.Core;
 
 namespace SerilogExplorer.Tests;
 
+/// <summary>Tests bounded shared file reads, encodings, cancellation, and read failures.</summary>
 public sealed class LogSnapshotLoaderTests : IDisposable
 {
     private const string EntryText = "[2026/12/02 01:02:03 Information] : Example.Source : 日本語 🐛\r\n\r\n";
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "SerilogExplorer.LoaderTests", Guid.NewGuid().ToString("N"));
 
+    /// <summary>Verifies: loads unicode with recognized boms and releases unmodified file.</summary>
+    /// <param name="format">The encoding and byte-order-mark variant to write and load.</param>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Theory]
     [InlineData("utf8")]
     [InlineData("utf8-bom")]
@@ -45,6 +49,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         AssertReleased(path);
     }
 
+    /// <summary>Verifies: empty and unrecognized files are valid results.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task EmptyAndUnrecognizedFilesAreValidResults()
     {
@@ -61,6 +67,9 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         Assert.Equal(LogDiagnosticKind.UnrecognizedContent, Assert.Single(unrecognized.Content.Diagnostics).Kind);
     }
 
+    /// <summary>Verifies: invalid or incomplete encoding fails without replacing content and can be retried.</summary>
+    /// <param name="bytes">The invalid or incomplete encoded byte sequence to reject.</param>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Theory]
     [InlineData(new byte[] { 0xC3, 0x28 })]
     [InlineData(new byte[] { 0xF0, 0x9F, 0x90 })]
@@ -83,6 +92,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         Assert.Equal(EntryText, (await loader.LoadAsync(path)).Content.OriginalText);
     }
 
+    /// <summary>Verifies: missing file and sharing violation report path and allow retry.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task MissingFileAndSharingViolationReportPathAndAllowRetry()
     {
@@ -105,6 +116,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         AssertReleased(path);
     }
 
+    /// <summary>Verifies: access denied is deterministic and does not poison retry.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task AccessDeniedIsDeterministicAndDoesNotPoisonRetry()
     {
@@ -122,6 +135,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         Assert.Equal(EntryText, (await loader.LoadAsync(path)).Content.OriginalText);
     }
 
+    /// <summary>Verifies: read failure disposes acquired stream and can be retried.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task ReadFailureDisposesAcquiredStreamAndCanBeRetried()
     {
@@ -138,6 +153,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         Assert.Equal(EntryText, (await loader.LoadAsync("input.log")).Content.OriginalText);
     }
 
+    /// <summary>Verifies: shared active serilog file matches configured formatter including exception.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task SharedActiveSerilogFileMatchesConfiguredFormatterIncludingException()
     {
@@ -167,6 +184,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         AssertReleased(path);
     }
 
+    /// <summary>Verifies: repeated appends cannot extend few megabyte snapshot boundary.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task RepeatedAppendsCannotExtendFewMegabyteSnapshotBoundary()
     {
@@ -191,6 +210,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         AssertReleased(path);
     }
 
+    /// <summary>Verifies: truncation retains available text and reports warning.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task TruncationRetainsAvailableTextAndReportsWarning()
     {
@@ -212,6 +233,9 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         AssertReleased(path);
     }
 
+    /// <summary>Verifies: replacement or removal retains opened file and reports warning.</summary>
+    /// <param name="replace">Whether to replace the opened file instead of removing its path.</param>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -238,6 +262,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         }
     }
 
+    /// <summary>Verifies: same length rewrite with changed metadata produces warning.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task SameLengthRewriteWithChangedMetadataProducesWarning()
     {
@@ -257,6 +283,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         AssertReleased(path);
     }
 
+    /// <summary>Verifies: boundary ending inside unicode character fails rather than silently dropping bytes.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task BoundaryEndingInsideUnicodeCharacterFailsRatherThanSilentlyDroppingBytes()
     {
@@ -275,6 +303,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         Assert.Equal("🐛", (await new LogSnapshotLoader().LoadAsync(path)).Content.OriginalText);
     }
 
+    /// <summary>Verifies: cancellation during read disposes file and allows retry.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task CancellationDuringReadDisposesFileAndAllowsRetry()
     {
@@ -288,6 +318,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         Assert.Equal(EntryText, (await new LogSnapshotLoader().LoadAsync(path)).Content.OriginalText);
     }
 
+    /// <summary>Verifies: pre canceled load does not open file and invalid arguments are rejected.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task PreCanceledLoadDoesNotOpenFileAndInvalidArgumentsAreRejected()
     {
@@ -306,6 +338,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => loader.LoadAsync(" "));
     }
 
+    /// <summary>Verifies: oversized snapshot fails before reading and disposes source.</summary>
+    /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
     public async Task OversizedSnapshotFailsBeforeReadingAndDisposesSource()
     {
@@ -339,6 +373,7 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }
 
+    /// <summary>Deletes temporary files created by this fixture.</summary>
     public void Dispose()
     {
         if (Directory.Exists(_directory))
@@ -352,6 +387,7 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     {
         private bool _acted;
 
+        /// <inheritdoc />
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             if (!_acted || everyRead)
@@ -368,6 +404,7 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     {
         private bool _readOnce;
 
+        /// <inheritdoc />
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             if (_readOnce)
@@ -382,8 +419,10 @@ public sealed class LogSnapshotLoaderTests : IDisposable
 
     private sealed class OversizedStream : MemoryStream
     {
+        /// <inheritdoc />
         public override long Length => (long)Array.MaxLength + 1;
 
+        /// <inheritdoc />
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
             => throw new InvalidOperationException("An oversized file must not be read.");
     }
