@@ -21,11 +21,28 @@ public partial class App : Application
                 Path.Combine(AppContext.BaseDirectory, "appsettings.json"), logDirectory);
             Log.ForContext<App>().Information("Application starting. Diagnostic logs: {LogDirectory}", logDirectory);
 
+            Exception? settingsError = null;
+            try
+            {
+                new ViewerSettingsStore(Path.Combine(AppContext.BaseDirectory, "viewer-settings.json")).LoadOrCreate();
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                settingsError = exception;
+                Log.ForContext<App>().Warning(exception, "Viewer settings are unavailable");
+            }
+
             var loader = new LogSnapshotLoader();
             var viewModel = new MainViewModel(SelectLogFile, loader.LoadAsync, Log.ForContext<MainViewModel>());
             MainWindow = new MainWindow(viewModel);
             MainWindow.Closed += (_, _) => viewModel.Dispose();
             MainWindow.Show();
+            if (settingsError is not null)
+            {
+                MessageBox.Show(MainWindow,
+                    $"Viewer settings could not be loaded. Existing log viewing is still available.\n\n{settingsError.Message}",
+                    "Settings unavailable", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
         catch (Exception exception)
         {
@@ -51,6 +68,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        ArgumentNullException.ThrowIfNull(e);
         try
         {
             Log.ForContext<App>().Information("Application stopping with exit code {ExitCode}", e.ApplicationExitCode);

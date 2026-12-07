@@ -1,0 +1,124 @@
+# Template formats, editor, and history
+
+Agreed feature plan, 2026-12-06. The initial viewer's Stages 1–5 are complete; this feature continues with Stages 6–10. Verify and commit each completed stage locally. Do not push unless requested.
+
+## Outcome and boundaries
+
+Users manage named Serilog output templates, preview their output, and select a template when opening a log. The reader uses that selection immediately. Recent files remember their template; recent files and folders persist alongside the catalog.
+
+Keep the existing .NET 10/WPF, CommunityToolkit MVVM, Material Design, Serilog, xUnit, Moq, and FlaUI stack. Use `[ObservableProperty]`, dependent-notification attributes, and `[RelayCommand]` for observable state and commands. Extend existing parsing, snapshot-loading, and viewing responsibilities rather than adding a provider/plugin framework.
+
+Only Serilog core components are allowed. Optional enrichment packages, custom placeholders, automatic format detection/generation, tabs, and live monitoring are outside this increment. [TailBlazer](https://github.com/RolandPheasant/TailBlazer) is a reference for future multi-file/tailing work, not a request to adopt its dependencies now.
+
+## Settings contract
+
+Store `viewer-settings.json` beside the executable, resolved from `AppContext.BaseDirectory`, independently of the working directory. Do not merge it into diagnostic `appsettings.json`. Changing the storage location is deferred.
+
+```json
+{
+  "templates": [
+    {
+      "name": "Serilog default",
+      "template": "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}"
+    },
+    {
+      "name": "Serilog Explorer",
+      "template": "[{Timestamp:yyyy/MM/dd HH:mm:ss} {Level}] : {SourceContext} : {Message:lj} {NewLine}{Exception}{NewLine}"
+    }
+  ],
+  "history": {
+    "files": [],
+    "folders": []
+  }
+}
+```
+
+Each template has exactly the string properties `name` and `template`. A recent-file item has `path` (an absolute file path) and `templateName` (a catalog name, or null after deletion of its template). Folders are absolute path strings. Newest entries come first. Retain up to 20 files and 20 folders, deduplicating normalized Windows paths case-insensitively. Learn folders from successful file opens; canceled browsing does not change history. Missing files remain in history until removed or aged out.
+
+Seed the two defaults only when the file is missing. An intentionally empty catalog remains empty. Reject corrupt JSON, invalid shapes, duplicate names, and inconsistent references without overwriting the existing file. Template names are trimmed, nonblank, and unique case-insensitively. Preserve template text exactly. Stage 6 validates the document and catalog invariants; Stage 7 adds mandatory template syntax/component/readability validation.
+
+## Persistence and locking
+
+- Take an exclusive Windows file handle (`FileShare.None`) on a stable companion `viewer-settings.json.lock` during every settings transaction. Close the handle after the transaction; keep the lock-file identity stable.
+- Read the latest JSON under the lock and apply a targeted catalog/history change. Do not save an old whole-document copy over newer changes from another instance or a future tab.
+- Detect stale edits/deletions by comparing their original template definition with the current catalog entry. Report a conflict rather than discarding someone else's edit.
+- Write a unique temporary file in the same directory, flush and close it, then atomically replace the existing JSON. For first creation, use a non-overwriting move. Clean up temporary files on failure and release all handles.
+- Check for detected external changes before replacement. A companion lock coordinates this application; arbitrary external editors that ignore it cannot be fully excluded during atomic replacement. Locked destinations, conflicts, denied access, and write failures leave the existing JSON intact.
+- Fail promptly when another writer owns the lock; report a useful retryable error. Avoid blocking the UI indefinitely.
+- Settings failures must not destroy the current viewer snapshot or silently switch storage locations. At startup, show a warning and leave existing viewing available. Editor-save failures retain the draft. History-save failures warn while keeping a successfully loaded log visible.
+- Log inputs keep their existing read/write/delete sharing. Settings locking does not lock monitored logs or impose a single-file/single-instance application model.
+
+## Catalog operations and history associations
+
+- Add, edit, rename, delete, and clone templates, including defaults.
+- Clone naming uses the base name and the lowest unused positive suffix: `Name (1)`, `Name (2)`, etc. Strip existing trailing clone suffixes rather than nesting them. Name comparisons are case-insensitive.
+- Cloning opens an unsaved draft with copied template text. Saving creates the new entry; canceling the draft does not change the catalog. Save rechecks name availability under the settings lock.
+- Rename updates history references in the same transaction. Deletion retains recent paths but clears their template association. Another valid template must be chosen before their next Open or Refresh.
+- History references the current catalog definition by name. Template edits take effect on the next Open or Refresh. An already displayed snapshot retains the format and content used to read it until reloaded.
+- Record history only after a successful file read. A readable file with zero recognized entries remains open with raw content and a warning; do not guess or switch templates.
+
+## Template reader and validation
+
+The component list is `Timestamp`, `Level`, `Message`, `NewLine`, `Exception`, `Properties`, `TraceId`, `SpanId`, and the core `SourceContext` property. The whitelist applies to placeholder names, not to text/data inside Message or Properties. Do not load enrichment packages or discover arbitrary custom components.
+
+Use Serilog's parsing/rendering capabilities where appropriate, but validate separately that the reader can interpret a layout. A renderable output template is not necessarily reversible.
+
+- Require one Timestamp, Level, and Message, with a recognizable first-line entry header. Reject missing or duplicate required components and ambiguous adjacent variable-width fields.
+- Initially support the timestamp forms in the two defaults, full level names and `u3`, and the `Message:lj` form. List supported insertion variants in the editor; reject unsupported format/alignment modifiers rather than silently misreading them.
+- Support optional core fields only in positions whose boundaries the reader can identify. Preserve their rendered text in details; do not promise reconstruction of arbitrary property types from plain text.
+- Handle literal separators, escaped braces, optional/empty fields, newline markers, and multiline continuation text. The two exact default templates are mandatory end-to-end fixtures.
+- Preserve fractional seconds and an offset when present. Display/filter wall-clock times as written without converting to UTC; retain the original timestamp representation. Permit supported timestamp forms and optional fractional seconds in filter inputs. Bounds remain exact and inclusive; do not silently round an upper bound to the end of a second.
+- Keep raw text and source line locations. Preserve unrecognized content and existing best-effort multiline handling. An entry-header-shaped message line remains inherently ambiguous.
+- Compile/validate before accepting a saved template or reading a file. Refresh resolves the current named definition; invalid/deleted definitions require correction or selection rather than using an unrelated default.
+
+## Editor
+
+Use a template list, name field, template text box, and an Insert Component list similar to Visual Studio's macro insertion UI. Include component descriptions and supported format examples. Allow ordinary literal text and separators, while rejecting unknown placeholders.
+
+Put a read-only Sample Output display directly below the template text box. Update it as the draft changes, using Serilog's real formatter and one fixed representative sample event with core values, a multiline message, and an exception. Invalid drafts show validation feedback and cannot be saved. Preview does not read files, execute scripts, or detect formats.
+
+Use Save and Cancel for drafts. The editor's successful changes persist immediately and update selectors; do not silently reread the currently displayed log. Keep the current timestamp/level/message grid for this increment and expose additional captured core fields in details as needed.
+
+## Open Log workflow
+
+Replace the current file-only selection with an Open Log dialog containing a path, Browse, a required template selector, and recent-file/folder choices. Browse continues to use the Windows file dialog.
+
+Selecting a recent file restores its associated template if it still exists. New files can start with the viewer's current template selected; the user can change it before opening. Empty catalogs or deleted associations require choosing/creating a valid template. Update current-file identity and history only after loading succeeds. Preserve the current snapshot on errors and leave it unchanged when the dialog is canceled.
+
+The file path and selected template form one load request. The snapshot records the definition actually used, while future Refresh resolves edits by name. Keep existing serialized loading, cancellation, filtering, source-text preservation, and useful error/warning behavior.
+
+## Implementation stages
+
+### Stage 6 — Settings and catalog foundation
+
+Add immutable settings/catalog/history models, two defaults, unique names, clone drafts, targeted rename/delete/history operations, Windows locking, strict JSON validation, stale-edit protection, and atomic saves. Initialize the file at application startup without disrupting the existing viewer on a settings failure. Test success, persistence, malformed data, contention, write failures, cleanup, and retry. The editor and selected-template reader are not exposed yet.
+
+**Completed 2026-12-06.** `ViewerSettingsStore` implements the catalog/history transactions and startup initialization. Release verification passed: 138 Core/WPF tests (23 settings-store cases) and 10 FlaUI scenarios, including first-start JSON creation and opening a log after a corrupt-settings warning. Results are in ignored `artifacts/acceptance/2026-12-06/Core.trx` and `UI.trx`. The Release build passed with two CA1062 warnings in unchanged `LogFilterTests` under the concurrently added `.editorconfig`.
+
+The basic style tool was run on changed C# files, with ReSharper skipped. Formatting and braces were reviewed; the tool also reports disabled (`:none`) var preferences and spacing in normal multiline calls/chains. These diagnostics are not a claim of analyzer-clean acceptance. No packages were added. Catalog syntax/readability validation and wiring history into successful Open operations remain in their planned stages.
+
+### Stage 7 — Template-aware reading
+
+Add core-component/readability validation and a compiled reading description. Extend the existing parser/loader to use a selected definition while retaining the current default behavior. Preserve timestamp precision/offsets and adapt filtering as specified. Add real-Serilog compatibility fixtures and tests for supported and rejected layouts, optional fields, literals, multiline data, and failure preservation.
+
+### Stage 8 — Template editor and sample output
+
+Add the catalog/editor UI, insertable components, validation, sample rendering, and all agreed draft/clone operations. Persist only valid saved changes. Verify UI behavior, canceled edits, duplicates, invalid drafts, rendering fidelity, save failures, and history references with unit tests and FlaUI.
+
+### Stage 9 — Open and history integration
+
+Add the Open Log dialog and pass file/template selection into loading. Restore recent associations, persist successful reads, handle edited/deleted templates on Refresh, and preserve loaded snapshots on failures. Test both initial formats, recent paths/folders, stale files, wrong selections, settings failures, canceled selection, and restart persistence.
+
+### Stage 10 — Acceptance verification
+
+Verify the complete editor-to-file-reading workflow using both defaults and representative supported edited templates. Run Release build, success/failure unit tests, and sequential WPF/FlaUI checks; review screenshots, keyboard access, few-MB behavior, settings contention, and data preservation. Record results and known limits. Commit locally without pushing.
+
+## Feature acceptance
+
+- A missing settings file is seeded beside the executable with the agreed shape and two verified defaults; existing or corrupt data is never silently reset.
+- Catalog operations and history survive restart, enforce naming/clone rules, and keep references consistent.
+- Locks and atomic saves prevent cooperating writers from corrupting or overwriting stale settings; failures preserve data and remain retryable.
+- The editor offers only core components, rejects unreadable templates, and previews their output with the actual Serilog formatter.
+- Opening requires an explicit valid template and reads both default formats correctly. Editing/renaming/deleting definitions has the agreed effect on history and Refresh.
+- Raw data, locations, filtering, source sharing, loading serialization, and prior-snapshot preservation continue to work.
+- Success and failure tests pass at every stage, including appropriate UI verification. No deferred tabs, live following, detection, optional enrichers, or plugin infrastructure are introduced.

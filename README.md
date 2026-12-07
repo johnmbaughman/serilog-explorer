@@ -66,6 +66,14 @@ dotnet test tests/SerilogExplorer.UiTests -c Release --logger "console;verbosity
 
 Each UI scenario writes its result and best-effort `window.png` and `automation.txt` diagnostics under `tests/SerilogExplorer.UiTests/bin/<configuration>/net10.0-windows/artifacts/ui-tests/<scenario>-<id>/`. Failures also write `failure.txt`. The test output prints the artifact directory and reports capture problems without replacing the original test failure. Generated artifacts are ignored by Git. These checks complement manual visual review; they are not pixel-comparison tests.
 
+## Template catalog and history foundation
+
+The [template formats plan](template-formats-plan.md) describes Stages 6–10. Stage 6 initializes `viewer-settings.json` beside the executable with **Serilog default** and **Serilog Explorer** templates and empty file/folder history. Existing files, including intentionally empty catalogs, are preserved. Invalid settings produce a warning while the existing viewer remains usable.
+
+The Core settings store supports adding, editing, renaming, deleting, and preparing unsaved template clones. Rename/delete operations maintain history associations; successful-open history can retain the latest 20 files and 20 folders. Each transaction reads current data under an exclusive companion `.lock` handle and saves through an atomic replacement. Stale template edits and failed saves preserve existing data. External programs that ignore the companion lock can still race a replacement; detected changes are rejected.
+
+This stage provides storage operations and document validation. The current Open/Refresh workflow still uses the original configured format; template syntax validation, the editor with sample output, and history/template selection will be connected in Stages 7–9. No format detection or live monitoring is enabled.
+
 ## Application logs
 
 Diagnostic files are written to `%LOCALAPPDATA%\SerilogExplorer\logs\SerilogExplorer-yyyyMMdd.log`, independently of the working directory. The application loads `appsettings.json` from its executable directory. That configuration is copied on build and publish; its file-sink `path` must be a file name, which startup resolves into the user log directory.

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
@@ -22,7 +23,25 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void ShellDisplaysInitialStateAndClosesNormally()
     {
-        RunScenario(nameof(ShellDisplaysInitialStateAndClosesNormally), malformedConfiguration: false);
+        RunScenario(nameof(ShellDisplaysInitialStateAndClosesNormally), false, (_, _, _) =>
+        {
+            using var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(applicationDirectory, "viewer-settings.json")));
+            Assert.Equal(2, settings.RootElement.GetProperty("templates").GetArrayLength());
+            Assert.Empty(settings.RootElement.GetProperty("history").GetProperty("files").EnumerateArray());
+        });
+    }
+
+    [Fact]
+    public void CorruptViewerSettingsWarnAndKeepViewerUsable()
+    {
+        RunScenario(nameof(CorruptViewerSettingsWarnAndKeepViewerUsable), false, (application, automation, window) =>
+        {
+            Assert.Equal("{ invalid settings", File.ReadAllText(Path.Combine(applicationDirectory, "viewer-settings.json")));
+            var logPath = Path.Combine(applicationDirectory, "recovery.log");
+            File.WriteAllText(logPath, Entry("Settings failure did not disable viewing"));
+            OpenFile(application, automation, window, logPath);
+            WaitForStatus(window, "Entries: 1 / 1 | Warnings: 0");
+        }, malformedSettings: true);
     }
 
     [Fact]
@@ -393,7 +412,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true);
 
     private void RunScenario(string scenario, bool malformedConfiguration,
-        Action<Application, UIA3Automation, Window>? exercise = null)
+        Action<Application, UIA3Automation, Window>? exercise = null, bool malformedSettings = false)
     {
         var sourceDirectory = Path.Combine(AppContext.BaseDirectory, "AppUnderTest");
         Assert.True(File.Exists(Path.Combine(sourceDirectory, "SerilogExplorer.exe")),
@@ -409,6 +428,10 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         if (malformedConfiguration)
         {
             File.WriteAllText(Path.Combine(applicationDirectory, "appsettings.json"), "{ invalid json");
+        }
+        if (malformedSettings)
+        {
+            File.WriteAllText(Path.Combine(applicationDirectory, "viewer-settings.json"), "{ invalid settings");
         }
 
         var artifactDirectory = Path.Combine(AppContext.BaseDirectory, "artifacts", "ui-tests",
@@ -443,6 +466,17 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             }
             else
             {
+                if (malformedSettings)
+                {
+                    var warning = Retry.WhileNull(() =>
+                        window.FindFirstChild(cf => cf.ByName("Settings unavailable"))?.AsWindow()
+                        ?? application.GetAllTopLevelWindows(automation).FirstOrDefault(item => item.Title == "Settings unavailable"),
+                        timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true).Result!;
+                    Assert.Contains(warning.FindAllDescendants(), item => item.Name.Contains("Existing log viewing is still available", StringComparison.Ordinal));
+                    var dismiss = warning.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button));
+                    Assert.NotNull(dismiss);
+                    dismiss.AsButton().Invoke();
+                }
                 Assert.Equal("Serilog Explorer", window.Title);
                 Assert.Equal("Serilog Explorer", FindElement(window, "ApplicationHeading").Name);
                 Assert.Equal("No log file loaded", FindElement(window, "ViewerStatus").Name);
