@@ -8,17 +8,17 @@ namespace SerilogExplorer.Core;
 public sealed class LogFilter
 {
     public const string TimestampFormat = "yyyy/MM/dd HH:mm:ss";
-    private readonly ImmutableHashSet<LogEventLevel> levels;
-    private readonly DateTime? start;
-    private readonly DateTime? end;
-    private readonly string searchText;
+    private readonly ImmutableHashSet<LogEventLevel> _levels;
+    private readonly DateTime? _start;
+    private readonly DateTime? _end;
+    private readonly string _searchText;
 
     private LogFilter(ImmutableHashSet<LogEventLevel> levels, DateTime? start, DateTime? end, string searchText)
     {
-        this.levels = levels;
-        this.start = start;
-        this.end = end;
-        this.searchText = searchText;
+        _levels = levels;
+        _start = start;
+        _end = end;
+        _searchText = searchText;
     }
 
     public static bool TryCreate(IEnumerable<LogEventLevel> levels, string startText, string endText,
@@ -51,10 +51,10 @@ public sealed class LogFilter
     }
 
     public ImmutableArray<LogEntry> Apply(ImmutableArray<LogEntry> entries)
-        => entries.Where(entry => levels.Contains(entry.Level)
-            && (!start.HasValue || entry.Timestamp >= start.Value)
-            && (!end.HasValue || entry.Timestamp <= end.Value)
-            && entry.RawText.Contains(searchText, StringComparison.OrdinalIgnoreCase)).ToImmutableArray();
+        => entries.Where(entry => _levels.Contains(entry.Level)
+            && (!_start.HasValue || entry.Timestamp >= _start.Value)
+            && (!_end.HasValue || entry.Timestamp <= _end.Value)
+            && entry.RawText.Contains(_searchText, StringComparison.OrdinalIgnoreCase)).ToImmutableArray();
 
     private static bool TryParseBound(string text, out DateTime? timestamp)
     {

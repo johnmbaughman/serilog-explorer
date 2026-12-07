@@ -5,7 +5,7 @@ namespace SerilogExplorer.Core;
 /// <summary>Reads a bounded, shared snapshot. Instances contain no current-file or UI state.</summary>
 public sealed class LogSnapshotLoader
 {
-    private readonly Func<string, Stream> openRead;
+    private readonly Func<string, Stream> _openRead;
 
     public LogSnapshotLoader() : this(path => new FileStream(path, new FileStreamOptions
     {
@@ -21,13 +21,13 @@ public sealed class LogSnapshotLoader
     // deterministically without adding a general-purpose file-system abstraction.
     internal LogSnapshotLoader(Func<string, Stream> openRead)
     {
-        this.openRead = openRead;
+        _openRead = openRead;
     }
 
     public Task<LogSnapshot> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var fullPath = Path.GetFullPath(path);
+        string fullPath = Path.GetFullPath(path);
         // Opening, decoding, and parsing must also stay off the caller's UI thread.
         return Task.Run(() => ReadAsync(fullPath, cancellationToken), cancellationToken);
     }
@@ -36,21 +36,21 @@ public sealed class LogSnapshotLoader
     {
         try
         {
-            await using var source = openRead(path);
-            var capturedLength = source.Length;
+            await using Stream source = _openRead(path);
+            long capturedLength = source.Length;
             if (capturedLength > Array.MaxLength)
             {
                 throw new IOException("The file is too large for an in-memory snapshot.");
             }
 
-            var file = source as FileStream;
-            var before = file is null ? null : FileStamp.FromHandle(file);
+            FileStream? file = source as FileStream;
+            FileStamp? before = file is null ? null : FileStamp.FromHandle(file);
             var bytes = new byte[(int)capturedLength];
-            var readLength = 0;
+            int readLength = 0;
             while (readLength < bytes.Length)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var count = await source.ReadAsync(bytes.AsMemory(readLength, Math.Min(65536, bytes.Length - readLength)),
+                int count = await source.ReadAsync(bytes.AsMemory(readLength, Math.Min(65536, bytes.Length - readLength)),
                     cancellationToken).ConfigureAwait(false);
                 if (count == 0)
                 {
@@ -60,16 +60,16 @@ public sealed class LogSnapshotLoader
                 readLength += count;
             }
 
-            var changed = readLength != capturedLength || source.Length != capturedLength;
+            bool changed = readLength != capturedLength || source.Length != capturedLength;
             if (file is not null)
             {
-                var after = FileStamp.FromHandle(file);
+                FileStamp after = FileStamp.FromHandle(file);
                 changed |= before != after || !PathMatchesHandle(path, after, source.Length);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var text = Decode(bytes.AsSpan(0, readLength));
-            var parsed = new LogParser().Parse(text, cancellationToken);
+            string text = Decode(bytes.AsSpan(0, readLength));
+            LogParseResult parsed = new LogParser().Parse(text, cancellationToken);
             if (changed)
             {
                 parsed = parsed with
@@ -90,7 +90,7 @@ public sealed class LogSnapshotLoader
     private static string Decode(ReadOnlySpan<byte> bytes)
     {
         Encoding encoding = new UTF8Encoding(false, true);
-        var preambleLength = 0;
+        int preambleLength = 0;
         if (bytes.StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }))
         {
             preambleLength = 3;

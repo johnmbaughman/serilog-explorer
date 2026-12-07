@@ -17,7 +17,7 @@ namespace SerilogExplorer.UiTests;
 [Trait("Category", "UI")]
 public sealed class ShellTests(ITestOutputHelper output) : IDisposable
 {
-    private readonly string applicationDirectory = Path.Combine(
+    private readonly string _applicationDirectory = Path.Combine(
         Path.GetTempPath(), "SerilogExplorer.UiTests", Guid.NewGuid().ToString("N"));
 
     [Fact]
@@ -25,7 +25,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(ShellDisplaysInitialStateAndClosesNormally), false, (_, _, _) =>
         {
-            using var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(applicationDirectory, "viewer-settings.json")));
+            using JsonDocument settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(_applicationDirectory, "viewer-settings.json")));
             Assert.Equal(2, settings.RootElement.GetProperty("templates").GetArrayLength());
             Assert.Empty(settings.RootElement.GetProperty("history").GetProperty("files").EnumerateArray());
         });
@@ -36,8 +36,8 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(CorruptViewerSettingsWarnAndKeepViewerUsable), false, (application, automation, window) =>
         {
-            Assert.Equal("{ invalid settings", File.ReadAllText(Path.Combine(applicationDirectory, "viewer-settings.json")));
-            var logPath = Path.Combine(applicationDirectory, "recovery.log");
+            Assert.Equal("{ invalid settings", File.ReadAllText(Path.Combine(_applicationDirectory, "viewer-settings.json")));
+            string logPath = Path.Combine(_applicationDirectory, "recovery.log");
             File.WriteAllText(logPath, Entry("Settings failure did not disable viewing"));
             OpenFile(application, automation, window, logPath);
             WaitForStatus(window, "Entries: 1 / 1 | Warnings: 0");
@@ -55,8 +55,8 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(ViewerOpensInspectsRefreshesAndRecoversFromLoadFailures), false, (application, automation, window) =>
         {
-            var path = Path.Combine(applicationDirectory, "viewer.log");
-            var text = "legacy preamble\n"
+            string path = Path.Combine(_applicationDirectory, "viewer.log");
+            string text = "legacy preamble\n"
                 + "[2026/12/02 01:02:03 Error] : Example.Source : First message\n continuation\n"
                 + "System.InvalidOperationException: Failure details\n   at Example.Method()\n\n[2026/broken]\n"
                 + Entry("Second message");
@@ -93,7 +93,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(path, FindElement(window, "CurrentFilePath").Name);
             Assert.Contains("First message", FindElement(window, "EntryMessage").AsTextBox().Text);
 
-            var invalid = Path.Combine(applicationDirectory, "invalid.log");
+            string invalid = Path.Combine(_applicationDirectory, "invalid.log");
             File.WriteAllBytes(invalid, [0xC3, 0x28]);
             OpenFile(application, automation, window, invalid);
             WaitForError(window);
@@ -113,7 +113,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(EmptyAndUnrecognizedFilesRemainInspectable), false, (application, automation, window) =>
         {
-            var path = Path.Combine(applicationDirectory, "empty.log");
+            string path = Path.Combine(_applicationDirectory, "empty.log");
             File.WriteAllText(path, "");
             OpenFile(application, automation, window, path);
             WaitForStatus(window, "Entries: 0 / 0 | Warnings: 0");
@@ -134,11 +134,11 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         RunScenario(nameof(FewMegabyteFileUsesVirtualizedGridAndRemainsInteractive), false, (application, automation, window) =>
         {
             const int count = 3000;
-            var path = Path.Combine(applicationDirectory, "large.log");
+            string path = Path.Combine(_applicationDirectory, "large.log");
             File.WriteAllText(path, string.Concat(Enumerable.Range(0, count).Select(index => Entry($"Entry {index} " + new string('x', 700)))));
             OpenFile(application, automation, window, path);
             WaitForStatus(window, $"Entries: {count:N0} / {count:N0} | Warnings: 0");
-            var grid = FindElement(window, "EntriesGrid");
+            AutomationElement grid = FindElement(window, "EntriesGrid");
             Assert.Equal(count, grid.Patterns.Grid.Pattern.RowCount.Value);
             Assert.InRange(grid.FindAllChildren(cf => cf.ByControlType(ControlType.DataItem)).Length, 1, 100);
             FindElement(window, "SearchText").AsTextBox().Text = "Entry 2999 ";
@@ -146,7 +146,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(1, grid.Patterns.Grid.Pattern.RowCount.Value);
             FindElement(window, "ClearFilters").AsButton().Invoke();
             WaitForStatus(window, $"Entries: {count:N0} / {count:N0} | Warnings: 0");
-            var firstCell = grid.AsGrid().Rows[0].Cells[0];
+            GridCell firstCell = grid.AsGrid().Rows[0].Cells[0];
             firstCell.Focus();
             Retry.WhileFalse(() => firstCell.Properties.HasKeyboardFocus.ValueOrDefault,
                 timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
@@ -176,7 +176,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(FiltersCombinePreserveSelectionAndKeepWarningsInspectable), false, (application, automation, window) =>
         {
-            var path = Path.Combine(applicationDirectory, "filters.log");
+            string path = Path.Combine(_applicationDirectory, "filters.log");
             File.WriteAllText(path, FilterFixture);
             OpenFile(application, automation, window, path);
             WaitForStatus(window, "Entries: 4 / 4 | Warnings: 1");
@@ -185,7 +185,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             WaitForStatus(window, "Entries: 2 / 4 | Warnings: 1");
             Assert.Contains("info alpha", FindElement(window, "EntryMessage").AsTextBox().Text);
 
-            foreach (var level in new[] { "Verbose", "Debug", "Warning", "Fatal" })
+            foreach (string? level in new[] { "Verbose", "Debug", "Warning", "Fatal" })
             {
                 FindElement(window, "Level" + level).AsCheckBox().IsChecked = false;
             }
@@ -215,7 +215,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             Assert.Equal("", FindElement(window, "SearchText").AsTextBox().Text);
             Assert.Equal("", FindElement(window, "StartTime").AsTextBox().Text);
             Assert.Equal("", FindElement(window, "EndTime").AsTextBox().Text);
-            foreach (var level in new[] { "Verbose", "Debug", "Information", "Warning", "Error", "Fatal" })
+            foreach (string? level in new[] { "Verbose", "Debug", "Information", "Warning", "Error", "Fatal" })
             {
                 Assert.True(FindElement(window, "Level" + level).AsCheckBox().IsChecked);
             }
@@ -230,7 +230,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             Assert.Contains("legacy prefix", FindElement(window, "UnrecognizedText").AsTextBox().Text);
             FindElement(window, "ClearFilters").AsButton().Invoke();
             WaitForStatus(window, "Entries: 4 / 4 | Warnings: 1");
-            foreach (var level in new[] { "Verbose", "Debug", "Information", "Warning", "Error", "Fatal" })
+            foreach (string? level in new[] { "Verbose", "Debug", "Information", "Warning", "Error", "Fatal" })
             {
                 FindElement(window, "Level" + level).AsCheckBox().IsChecked = false;
             }
@@ -250,7 +250,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(InvalidDateInputRecoversAndFiltersPersistThroughRefreshAndReadFailure), false, (application, automation, window) =>
         {
-            var path = Path.Combine(applicationDirectory, "filter-refresh.log");
+            string path = Path.Combine(_applicationDirectory, "filter-refresh.log");
             File.WriteAllText(path, FilterFixture);
             OpenFile(application, automation, window, path);
             WaitForStatus(window, "Entries: 4 / 4 | Warnings: 1");
@@ -287,14 +287,14 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(ViewerCanReadAndRefreshItsOwnActiveDiagnosticLog), false, (application, automation, window) =>
         {
-            var logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SerilogExplorer", "logs");
-            var path = Directory.GetFiles(logs, "SerilogExplorer-*.log").OrderByDescending(File.GetLastWriteTimeUtc).First();
+            string logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SerilogExplorer", "logs");
+            string path = Directory.GetFiles(logs, "SerilogExplorer-*.log").OrderByDescending(File.GetLastWriteTimeUtc).First();
             OpenFile(application, automation, window, path);
             Retry.WhileFalse(() => FindElement(window, "CurrentFilePath").Name == path
                 && !FindElement(window, "ViewerStatus").Name.StartsWith("Loading", StringComparison.Ordinal),
                 timeout: TimeSpan.FromSeconds(15), throwOnTimeout: true);
-            var grid = FindElement(window, "EntriesGrid");
-            var count = grid.Patterns.Grid.Pattern.RowCount.Value;
+            AutomationElement grid = FindElement(window, "EntriesGrid");
+            int count = grid.Patterns.Grid.Pattern.RowCount.Value;
             Assert.True(count > 0);
             FindElement(window, "RawEntryTab").AsTabItem().Select();
             Assert.Contains("SerilogExplorer.App", FindElement(window, "RawEntryText").AsTextBox().Text);
@@ -312,11 +312,11 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(KeyboardShortcutsNavigationAndMinimumWindowRemainUsable), false, (application, automation, window) =>
         {
-            var path = Path.Combine(applicationDirectory, "keyboard.log");
+            string path = Path.Combine(_applicationDirectory, "keyboard.log");
             File.WriteAllText(path, Entry("first keyboard entry") + Entry("second keyboard entry"));
             OpenFile(application, automation, window, path, useKeyboardShortcut: true);
             WaitForStatus(window, "Entries: 2 / 2 | Warnings: 0");
-            var firstCell = FindElement(window, "EntriesGrid").AsGrid().Rows[0].Cells[0];
+            GridCell firstCell = FindElement(window, "EntriesGrid").AsGrid().Rows[0].Cells[0];
             firstCell.Focus();
             Retry.WhileFalse(() => firstCell.Properties.HasKeyboardFocus.ValueOrDefault,
                 timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
@@ -327,25 +327,25 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             File.AppendAllText(path, Entry("third keyboard entry"));
             Keyboard.Type(VirtualKeyShort.F5);
             WaitForStatus(window, "Entries: 3 / 3 | Warnings: 0");
-            var search = FindElement(window, "SearchText");
+            AutomationElement search = FindElement(window, "SearchText");
             search.Focus();
             Retry.WhileFalse(() => search.Properties.HasKeyboardFocus.ValueOrDefault,
                 timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
             Keyboard.Type(VirtualKeyShort.TAB);
             Retry.WhileFalse(() => FindElement(window, "StartTime").Properties.HasKeyboardFocus.ValueOrDefault,
                 timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
-            var splitter = window.FindFirstDescendant(cf => cf.ByName("Resize entry list and details"));
+            AutomationElement? splitter = window.FindFirstDescendant(cf => cf.ByName("Resize entry list and details"));
             Assert.NotNull(splitter);
             splitter.Focus();
             Retry.WhileFalse(() => splitter.Properties.HasKeyboardFocus.ValueOrDefault,
                 timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
-            var originalGridHeight = FindElement(window, "EntriesGrid").BoundingRectangle.Height;
+            int originalGridHeight = FindElement(window, "EntriesGrid").BoundingRectangle.Height;
             Keyboard.Type(VirtualKeyShort.UP);
             Retry.WhileFalse(() => FindElement(window, "EntriesGrid").BoundingRectangle.Height != originalGridHeight,
                 timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
-            var initialBounds = window.BoundingRectangle;
-            var minimumWidth = initialBounds.Width * 760.0 / 1200;
-            var minimumHeight = initialBounds.Height * 600.0 / 800;
+            System.Drawing.Rectangle initialBounds = window.BoundingRectangle;
+            double minimumWidth = initialBounds.Width * 760.0 / 1200;
+            double minimumHeight = initialBounds.Height * 600.0 / 800;
             window.Patterns.Transform.Pattern.Resize(minimumWidth, minimumHeight);
             Retry.WhileFalse(() => window.BoundingRectangle.Width <= minimumWidth + 2 && window.BoundingRectangle.Height <= minimumHeight + 2,
                 timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
@@ -361,7 +361,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     {
         if (useKeyboardShortcut)
         {
-            var search = FindElement(window, "SearchText");
+            AutomationElement search = FindElement(window, "SearchText");
             search.Focus();
             Retry.WhileFalse(() => search.Properties.HasKeyboardFocus.ValueOrDefault,
                 timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
@@ -373,7 +373,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
         }
         // Native dialog creation can transiently time out in the UIA provider.
         // Retry the lookup; never treat a provider failure as a closed dialog.
-        var dialog = Retry.WhileNull(FindDialog,
+        Window dialog = Retry.WhileNull(FindDialog,
             timeout: TimeSpan.FromSeconds(30), ignoreException: true, throwOnTimeout: true).Result!;
         if (path is null)
         {
@@ -382,8 +382,8 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             return;
         }
 
-        var filename = FindElement(dialog, "1148");
-        var edit = filename.ControlType == ControlType.Edit ? filename
+        AutomationElement filename = FindElement(dialog, "1148");
+        AutomationElement? edit = filename.ControlType == ControlType.Edit ? filename
             : filename.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit));
         Assert.NotNull(edit);
         edit.AsTextBox().Text = path;
@@ -414,35 +414,35 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
     private void RunScenario(string scenario, bool malformedConfiguration,
         Action<Application, UIA3Automation, Window>? exercise = null, bool malformedSettings = false)
     {
-        var sourceDirectory = Path.Combine(AppContext.BaseDirectory, "AppUnderTest");
+        string sourceDirectory = Path.Combine(AppContext.BaseDirectory, "AppUnderTest");
         Assert.True(File.Exists(Path.Combine(sourceDirectory, "SerilogExplorer.exe")),
             "Build the UI test project before running it; AppUnderTest must contain the application.");
 
-        foreach (var sourceFile in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
+        foreach (string sourceFile in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
         {
-            var destination = Path.Combine(applicationDirectory, Path.GetRelativePath(sourceDirectory, sourceFile));
+            string destination = Path.Combine(_applicationDirectory, Path.GetRelativePath(sourceDirectory, sourceFile));
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             File.Copy(sourceFile, destination);
         }
 
         if (malformedConfiguration)
         {
-            File.WriteAllText(Path.Combine(applicationDirectory, "appsettings.json"), "{ invalid json");
+            File.WriteAllText(Path.Combine(_applicationDirectory, "appsettings.json"), "{ invalid json");
         }
         if (malformedSettings)
         {
-            File.WriteAllText(Path.Combine(applicationDirectory, "viewer-settings.json"), "{ invalid settings");
+            File.WriteAllText(Path.Combine(_applicationDirectory, "viewer-settings.json"), "{ invalid settings");
         }
 
-        var artifactDirectory = Path.Combine(AppContext.BaseDirectory, "artifacts", "ui-tests",
+        string artifactDirectory = Path.Combine(AppContext.BaseDirectory, "artifacts", "ui-tests",
             scenario + "-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(artifactDirectory);
         output.WriteLine("UI artifacts: " + artifactDirectory);
 
         using var automation = new UIA3Automation();
-        using var process = Process.Start(new ProcessStartInfo(Path.Combine(applicationDirectory, "SerilogExplorer.exe"))
+        using Process? process = Process.Start(new ProcessStartInfo(Path.Combine(_applicationDirectory, "SerilogExplorer.exe"))
         {
-            WorkingDirectory = applicationDirectory,
+            WorkingDirectory = _applicationDirectory,
             UseShellExecute = false
         });
         Assert.NotNull(process);
@@ -460,7 +460,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
                 Assert.Equal("Startup failed", window.Title);
                 Assert.Contains(window.FindAllDescendants(), element => element.Name.Contains("could not start", StringComparison.Ordinal));
                 SaveDiagnostics(window, artifactDirectory);
-                var dismissButton = window.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button));
+                AutomationElement? dismissButton = window.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button));
                 Assert.NotNull(dismissButton);
                 dismissButton.AsButton().Invoke();
             }
@@ -468,12 +468,12 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             {
                 if (malformedSettings)
                 {
-                    var warning = Retry.WhileNull(() =>
+                    Window warning = Retry.WhileNull(() =>
                         window.FindFirstChild(cf => cf.ByName("Settings unavailable"))?.AsWindow()
                         ?? application.GetAllTopLevelWindows(automation).FirstOrDefault(item => item.Title == "Settings unavailable"),
                         timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true).Result!;
                     Assert.Contains(warning.FindAllDescendants(), item => item.Name.Contains("Existing log viewing is still available", StringComparison.Ordinal));
-                    var dismiss = warning.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button));
+                    AutomationElement? dismiss = warning.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button));
                     Assert.NotNull(dismiss);
                     dismiss.AsButton().Invoke();
                 }
@@ -516,7 +516,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
 
     private static AutomationElement FindElement(Window window, string automationId)
     {
-        var result = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
+        RetryResult<AutomationElement?> result = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
             timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
         return Assert.IsAssignableFrom<AutomationElement>(result.Result);
     }
@@ -541,7 +541,7 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
             // Allow foreground activation and desktop composition to settle for
             // the screenshot; test assertions use bounded UI Automation retries.
             Wait.UntilInputIsProcessed(TimeSpan.FromMilliseconds(300));
-            using var capture = Capture.Element(window);
+            using CaptureImage capture = Capture.Element(window);
             capture.ToFile(Path.Combine(directory, "window.png"));
         }
         catch (Exception exception)
@@ -552,9 +552,9 @@ public sealed class ShellTests(ITestOutputHelper output) : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(applicationDirectory))
+        if (Directory.Exists(_applicationDirectory))
         {
-            Directory.Delete(applicationDirectory, recursive: true);
+            Directory.Delete(_applicationDirectory, recursive: true);
         }
     }
 }

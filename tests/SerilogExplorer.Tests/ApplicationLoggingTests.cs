@@ -9,23 +9,23 @@ namespace SerilogExplorer.Tests;
 
 public sealed class ApplicationLoggingTests : IDisposable
 {
-    private readonly string directory = Path.Combine(Path.GetTempPath(), "SerilogExplorer.Tests", Guid.NewGuid().ToString("N"));
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "SerilogExplorer.Tests", Guid.NewGuid().ToString("N"));
 
     private static string ConfigurationPath => Path.Combine(AppContext.BaseDirectory, "appsettings.json");
 
     [Fact]
     public void ConfiguredLoggerWritesTemplateContextAndExceptionAndReleasesFile()
     {
-        using (var logger = ApplicationLogging.Create(ConfigurationPath, directory))
+        using (Serilog.Core.Logger logger = ApplicationLogging.Create(ConfigurationPath, _directory))
         {
             logger.ForContext("SourceContext", "Example.Component")
                 .Error(new InvalidOperationException("Example failure"), "Operation failed for {File}", "example.log");
         }
 
-        var file = Assert.Single(Directory.GetFiles(directory, "SerilogExplorer-*.log"));
+        string file = Assert.Single(Directory.GetFiles(_directory, "SerilogExplorer-*.log"));
         Assert.Matches(@"^SerilogExplorer-\d{8}\.log$", Path.GetFileName(file));
-        var text = File.ReadAllText(file);
-        var match = Regex.Match(text, @"^\[(?<timestamp>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}) Error\] : Example\.Component : Operation failed for example\.log ");
+        string text = File.ReadAllText(file);
+        Match match = Regex.Match(text, @"^\[(?<timestamp>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}) Error\] : Example\.Component : Operation failed for example\.log ");
         Assert.True(match.Success, text);
         Assert.True(DateTime.TryParseExact(match.Groups["timestamp"].Value, "yyyy/MM/dd HH:mm:ss",
             CultureInfo.InvariantCulture, DateTimeStyles.None, out _));
@@ -36,7 +36,7 @@ public sealed class ApplicationLoggingTests : IDisposable
     [Fact]
     public void ConfiguredLoggerUsesDebugMinimumLevel()
     {
-        using var logger = ApplicationLogging.Create(ConfigurationPath, directory);
+        using Serilog.Core.Logger logger = ApplicationLogging.Create(ConfigurationPath, _directory);
         Assert.True(logger.IsEnabled(LogEventLevel.Debug));
         Assert.False(logger.IsEnabled(LogEventLevel.Verbose));
     }
@@ -45,24 +45,24 @@ public sealed class ApplicationLoggingTests : IDisposable
     public void MissingConfigurationFailsInsteadOfSilentlyStartingWithoutLogging()
     {
         Assert.Throws<FileNotFoundException>(() => ApplicationLogging.Create(
-            Path.Combine(directory, "missing.json"), directory));
+            Path.Combine(_directory, "missing.json"), _directory));
     }
 
     [Fact]
     public void MalformedConfigurationFailsAndCorrectedConfigurationCanBeRetried()
     {
-        Directory.CreateDirectory(directory);
-        var configPath = Path.Combine(directory, "appsettings.json");
+        Directory.CreateDirectory(_directory);
+        string configPath = Path.Combine(_directory, "appsettings.json");
         File.WriteAllText(configPath, "{ invalid json");
-        Assert.Throws<InvalidDataException>(() => ApplicationLogging.Create(configPath, directory));
+        Assert.Throws<InvalidDataException>(() => ApplicationLogging.Create(configPath, _directory));
 
         File.Copy(ConfigurationPath, configPath, overwrite: true);
-        using (var logger = ApplicationLogging.Create(configPath, directory))
+        using (Serilog.Core.Logger logger = ApplicationLogging.Create(configPath, _directory))
         {
             logger.Information("Retry succeeded");
         }
 
-        Assert.Contains("Retry succeeded", File.ReadAllText(Assert.Single(Directory.GetFiles(directory, "*.log"))));
+        Assert.Contains("Retry succeeded", File.ReadAllText(Assert.Single(Directory.GetFiles(_directory, "*.log"))));
     }
 
     [Theory]
@@ -71,19 +71,19 @@ public sealed class ApplicationLoggingTests : IDisposable
     [InlineData("")]
     public void InvalidConfiguredFileNameIsRejected(string path)
     {
-        Directory.CreateDirectory(directory);
-        var configPath = Path.Combine(directory, "appsettings.json");
+        Directory.CreateDirectory(_directory);
+        string configPath = Path.Combine(_directory, "appsettings.json");
         File.WriteAllText(configPath, File.ReadAllText(ConfigurationPath).Replace("SerilogExplorer-.log", path));
 
-        Assert.Throws<InvalidDataException>(() => ApplicationLogging.Create(configPath, directory));
-        Assert.Empty(Directory.GetFiles(directory, "*.log"));
+        Assert.Throws<InvalidDataException>(() => ApplicationLogging.Create(configPath, _directory));
+        Assert.Empty(Directory.GetFiles(_directory, "*.log"));
     }
 
     [Fact]
     public void FileBlockingLogDirectoryProducesIoFailure()
     {
-        Directory.CreateDirectory(directory);
-        var blockedPath = Path.Combine(directory, "not-a-directory");
+        Directory.CreateDirectory(_directory);
+        string blockedPath = Path.Combine(_directory, "not-a-directory");
         File.WriteAllText(blockedPath, "Keep this content");
 
         Assert.Throws<IOException>(() => ApplicationLogging.Create(ConfigurationPath, blockedPath));
@@ -92,9 +92,9 @@ public sealed class ApplicationLoggingTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(directory))
+        if (Directory.Exists(_directory))
         {
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(_directory, recursive: true);
         }
     }
 }

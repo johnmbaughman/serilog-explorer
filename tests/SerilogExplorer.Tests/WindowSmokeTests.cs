@@ -24,7 +24,7 @@ public sealed class WindowSmokeTests
                 app.InitializeComponent();
                 Assert.Throws<ArgumentNullException>(() => new MainWindow(null!));
 
-                var text = "[2026/12/02 10:00:00 Error] : Example.Source : Example failure" + Environment.NewLine
+                string text = "[2026/12/02 10:00:00 Error] : Example.Source : Example failure" + Environment.NewLine
                     + "System.InvalidOperationException: Details" + Environment.NewLine + "   at Example.Method()" + Environment.NewLine;
                 var snapshot = new LogSnapshot("layout.log", text.Length, text.Length, new LogParser().Parse(text));
                 using var viewModel = new MainViewModel(() => "layout.log",
@@ -40,10 +40,10 @@ public sealed class WindowSmokeTests
                     viewModel.OpenCommand.ExecuteAsync(null).GetAwaiter().GetResult();
                     window.UpdateLayout();
 
-                    var rawTab = Find<TabItem>(window, "RawEntryTab");
+                    TabItem rawTab = Find<TabItem>(window, "RawEntryTab");
                     rawTab.IsSelected = true;
                     window.UpdateLayout();
-                    var raw = Find<TextBox>(window, "RawEntryText");
+                    TextBox raw = Find<TextBox>(window, "RawEntryText");
                     Assert.True(raw.IsReadOnly);
                     raw.SelectAll();
                     Assert.Equal(text, raw.SelectedText);
@@ -56,19 +56,19 @@ public sealed class WindowSmokeTests
                     Assert.Equal(760, window.ActualWidth);
                     Assert.Equal(600, window.ActualHeight);
 
-                    foreach (var id in new[] { "OpenLogFile", "RefreshLogFile", "ClearFilters", "SearchText",
+                    foreach (string? id in new[] { "OpenLogFile", "RefreshLogFile", "ClearFilters", "SearchText",
                         "StartTime", "EndTime", "EntriesGrid", "EntryMessage", "ViewerStatus" })
                     {
                         AssertWithinWindow(window, Find<FrameworkElement>(window, id));
                     }
 
-                    foreach (var checkbox in Descendants(window).OfType<CheckBox>())
+                    foreach (CheckBox checkbox in Descendants(window).OfType<CheckBox>())
                     {
                         Assert.True(checkbox.Focusable);
                         AssertWithinWindow(window, checkbox);
                     }
 
-                    var message = Find<TextBox>(window, "EntryMessage");
+                    TextBox message = Find<TextBox>(window, "EntryMessage");
                     Assert.True(message.IsReadOnly);
                     message.SelectAll();
                     Assert.Equal(snapshot.Content.Entries[0].Message, message.SelectedText);
@@ -88,7 +88,8 @@ public sealed class WindowSmokeTests
             {
                 app.Shutdown();
             }
-        }) { IsBackground = true };
+        })
+        { IsBackground = true };
 
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
@@ -104,11 +105,11 @@ public sealed class WindowSmokeTests
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {
-            var child = VisualTreeHelper.GetChild(root, i);
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
             yield return child;
-            foreach (var descendant in Descendants(child))
+            foreach (DependencyObject descendant in Descendants(child))
             {
                 yield return descendant;
             }
@@ -119,7 +120,7 @@ public sealed class WindowSmokeTests
     {
         Assert.True(element.IsVisible);
         Assert.True(element.ActualWidth > 0 && element.ActualHeight > 0);
-        var bounds = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
+        Rect bounds = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
         Assert.True(bounds.Left >= 0 && bounds.Top >= 0 && bounds.Right <= window.ActualWidth
             && bounds.Bottom <= window.ActualHeight, $"{AutomationProperties.GetAutomationId(element)} is outside the minimum window bounds: {bounds}");
     }

@@ -7,8 +7,8 @@ public sealed class MessagePreviewConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        var text = value as string ?? "";
-        var newline = text.AsSpan().IndexOfAny('\r', '\n');
+        string text = value as string ?? "";
+        int newline = text.AsSpan().IndexOfAny('\r', '\n');
         return (newline < 0 ? text : text[..newline]).TrimEnd();
     }
 

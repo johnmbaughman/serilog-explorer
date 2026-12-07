@@ -10,7 +10,7 @@ namespace SerilogExplorer.Tests;
 public sealed class LogSnapshotLoaderTests : IDisposable
 {
     private const string EntryText = "[2026/12/02 01:02:03 Information] : Example.Source : 日本語 🐛\r\n\r\n";
-    private readonly string directory = Path.Combine(Path.GetTempPath(), "SerilogExplorer.LoaderTests", Guid.NewGuid().ToString("N"));
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "SerilogExplorer.LoaderTests", Guid.NewGuid().ToString("N"));
 
     [Theory]
     [InlineData("utf8")]
@@ -30,10 +30,10 @@ public sealed class LogSnapshotLoaderTests : IDisposable
             "utf32-le" => new UTF32Encoding(false, true, true),
             _ => new UTF32Encoding(true, true, true)
         };
-        var bytes = encoding.GetPreamble().Concat(encoding.GetBytes(EntryText)).ToArray();
-        var path = WriteFile(bytes);
+        byte[] bytes = encoding.GetPreamble().Concat(encoding.GetBytes(EntryText)).ToArray();
+        string path = WriteFile(bytes);
 
-        var snapshot = await new LogSnapshotLoader().LoadAsync(path);
+        LogSnapshot snapshot = await new LogSnapshotLoader().LoadAsync(path);
 
         Assert.Equal(Path.GetFullPath(path), snapshot.FilePath);
         Assert.Equal(bytes.Length, snapshot.CapturedByteLength);
@@ -48,14 +48,14 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [Fact]
     public async Task EmptyAndUnrecognizedFilesAreValidResults()
     {
-        var path = WriteFile([]);
-        var empty = await new LogSnapshotLoader().LoadAsync(path);
+        string path = WriteFile([]);
+        LogSnapshot empty = await new LogSnapshotLoader().LoadAsync(path);
         Assert.Equal(0, empty.ReadByteLength);
         Assert.Empty(empty.Content.Entries);
         Assert.Empty(empty.Content.Diagnostics);
 
         File.WriteAllText(path, "unrecognized text");
-        var unrecognized = await new LogSnapshotLoader().LoadAsync(path);
+        LogSnapshot unrecognized = await new LogSnapshotLoader().LoadAsync(path);
         Assert.Empty(unrecognized.Content.Entries);
         Assert.Equal("unrecognized text", unrecognized.Content.UnrecognizedText);
         Assert.Equal(LogDiagnosticKind.UnrecognizedContent, Assert.Single(unrecognized.Content.Diagnostics).Kind);
@@ -68,10 +68,10 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [InlineData(new byte[] { 0xFF, 0xFE, 0, 0, 0xFF })]
     public async Task InvalidOrIncompleteEncodingFailsWithoutReplacingContentAndCanBeRetried(byte[] bytes)
     {
-        var path = WriteFile(bytes);
+        string path = WriteFile(bytes);
         var loader = new LogSnapshotLoader();
 
-        var error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
+        LogFileLoadException error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
 
         Assert.Equal(path, error.FilePath);
         Assert.Contains(path, error.Message);
@@ -86,17 +86,17 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [Fact]
     public async Task MissingFileAndSharingViolationReportPathAndAllowRetry()
     {
-        Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, "input.log");
+        Directory.CreateDirectory(_directory);
+        string path = Path.Combine(_directory, "input.log");
         var loader = new LogSnapshotLoader();
-        var missing = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
+        LogFileLoadException missing = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
         Assert.IsType<FileNotFoundException>(missing.InnerException);
         Assert.Equal(path, missing.FilePath);
 
         File.WriteAllText(path, EntryText);
         using (var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            var locked = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
+            LogFileLoadException locked = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
             Assert.IsAssignableFrom<IOException>(locked.InnerException);
             Assert.Equal(path, locked.FilePath);
         }
@@ -113,9 +113,9 @@ public sealed class LogSnapshotLoaderTests : IDisposable
             .Throws(new UnauthorizedAccessException("Access denied for test"))
             .Returns(() => new MemoryStream(Encoding.UTF8.GetBytes(EntryText)));
         var loader = new LogSnapshotLoader(open.Object);
-        var path = Path.GetFullPath("denied.log");
+        string path = Path.GetFullPath("denied.log");
 
-        var error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
+        LogFileLoadException error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
         Assert.IsType<UnauthorizedAccessException>(error.InnerException);
         Assert.Contains("Access denied", error.Message);
         Assert.Equal(path, error.FilePath);
@@ -126,11 +126,11 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     public async Task ReadFailureDisposesAcquiredStreamAndCanBeRetried()
     {
         var failed = new FailingReadStream(Encoding.UTF8.GetBytes(EntryText));
-        var attempts = 0;
+        int attempts = 0;
         var loader = new LogSnapshotLoader(_ => attempts++ == 0
             ? failed : new MemoryStream(Encoding.UTF8.GetBytes(EntryText)));
 
-        var error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync("input.log"));
+        LogFileLoadException error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync("input.log"));
 
         Assert.IsType<IOException>(error.InnerException);
         Assert.Contains("Injected read failure", error.Message);
@@ -141,15 +141,15 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [Fact]
     public async Task SharedActiveSerilogFileMatchesConfiguredFormatterIncludingException()
     {
-        Directory.CreateDirectory(directory);
-        using var logger = ApplicationLogging.Create(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), directory);
-        var source = logger.ForContext("SourceContext", "Example.Component");
+        Directory.CreateDirectory(_directory);
+        using Serilog.Core.Logger logger = ApplicationLogging.Create(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), _directory);
+        ILogger source = logger.ForContext("SourceContext", "Example.Component");
         source.Warning("Message with {Property} and : separators", "value");
         source.Error(new InvalidOperationException("Failure details"), "Multiline message\n continuation");
-        var path = Assert.Single(Directory.GetFiles(directory, "*.log"));
-        var original = ReadSharedBytes(path);
+        string path = Assert.Single(Directory.GetFiles(_directory, "*.log"));
+        byte[] original = ReadSharedBytes(path);
 
-        var snapshot = await new LogSnapshotLoader().LoadAsync(path);
+        LogSnapshot snapshot = await new LogSnapshotLoader().LoadAsync(path);
 
         Assert.Equal(2, snapshot.Content.Entries.Length);
         Assert.Equal(LogEventLevel.Warning, snapshot.Content.Entries[0].Level);
@@ -170,17 +170,17 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [Fact]
     public async Task RepeatedAppendsCannotExtendFewMegabyteSnapshotBoundary()
     {
-        var text = EntryText + new string('x', 2 * 1024 * 1024);
-        var path = WriteFile(Encoding.UTF8.GetBytes(text));
-        var captured = new FileInfo(path).Length;
-        var readCount = 0;
+        string text = EntryText + new string('x', 2 * 1024 * 1024);
+        string path = WriteFile(Encoding.UTF8.GetBytes(text));
+        long captured = new FileInfo(path).Length;
+        int readCount = 0;
         var loader = new LogSnapshotLoader(p => new MutatingFileStream(p, () =>
         {
             File.AppendAllText(path, "appended after boundary\n");
             readCount++;
         }, everyRead: true));
 
-        var snapshot = await loader.LoadAsync(path);
+        LogSnapshot snapshot = await loader.LoadAsync(path);
 
         Assert.Equal(captured, snapshot.CapturedByteLength);
         Assert.Equal(captured, snapshot.ReadByteLength);
@@ -195,15 +195,15 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     public async Task TruncationRetainsAvailableTextAndReportsWarning()
     {
         const string suffix = "tail removed during snapshot";
-        var path = WriteFile(Encoding.UTF8.GetBytes(EntryText + suffix));
-        var retainedLength = Encoding.UTF8.GetByteCount(EntryText);
+        string path = WriteFile(Encoding.UTF8.GetBytes(EntryText + suffix));
+        int retainedLength = Encoding.UTF8.GetByteCount(EntryText);
         var loader = new LogSnapshotLoader(p => new MutatingFileStream(p, () =>
         {
             using var writer = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             writer.SetLength(retainedLength);
         }));
 
-        var snapshot = await loader.LoadAsync(path);
+        LogSnapshot snapshot = await loader.LoadAsync(path);
 
         Assert.True(snapshot.ReadByteLength < snapshot.CapturedByteLength);
         Assert.Equal(retainedLength, snapshot.ReadByteLength);
@@ -217,7 +217,7 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [InlineData(true)]
     public async Task ReplacementOrRemovalRetainsOpenedFileAndReportsWarning(bool replace)
     {
-        var path = WriteFile(Encoding.UTF8.GetBytes(EntryText));
+        string path = WriteFile(Encoding.UTF8.GetBytes(EntryText));
         var loader = new LogSnapshotLoader(p => new MutatingFileStream(p, () =>
         {
             File.Move(path, path + ".old");
@@ -227,7 +227,7 @@ public sealed class LogSnapshotLoaderTests : IDisposable
             }
         }));
 
-        var snapshot = await loader.LoadAsync(path);
+        LogSnapshot snapshot = await loader.LoadAsync(path);
 
         Assert.Equal(EntryText, snapshot.Content.OriginalText);
         Assert.Contains(snapshot.Content.Diagnostics, warning => warning.Kind == LogDiagnosticKind.FileChangedDuringRead);
@@ -241,16 +241,16 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [Fact]
     public async Task SameLengthRewriteWithChangedMetadataProducesWarning()
     {
-        var bytes = Encoding.UTF8.GetBytes(EntryText);
-        var path = WriteFile(bytes);
-        var written = File.GetLastWriteTimeUtc(path);
+        byte[] bytes = Encoding.UTF8.GetBytes(EntryText);
+        string path = WriteFile(bytes);
+        DateTime written = File.GetLastWriteTimeUtc(path);
         var loader = new LogSnapshotLoader(p => new MutatingFileStream(p, () =>
         {
             File.WriteAllBytes(path, bytes);
             File.SetLastWriteTimeUtc(path, written.AddMinutes(2));
         }));
 
-        var snapshot = await loader.LoadAsync(path);
+        LogSnapshot snapshot = await loader.LoadAsync(path);
 
         Assert.Equal(EntryText, snapshot.Content.OriginalText);
         Assert.Contains(snapshot.Content.Diagnostics, warning => warning.Kind == LogDiagnosticKind.FileChangedDuringRead);
@@ -260,14 +260,14 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [Fact]
     public async Task BoundaryEndingInsideUnicodeCharacterFailsRatherThanSilentlyDroppingBytes()
     {
-        var path = WriteFile([0xF0, 0x9F, 0x90]);
+        string path = WriteFile([0xF0, 0x9F, 0x90]);
         var loader = new LogSnapshotLoader(p => new MutatingFileStream(p, () =>
         {
             using var writer = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             writer.WriteByte(0x9B);
         }));
 
-        var error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
+        LogFileLoadException error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync(path));
 
         Assert.IsType<DecoderFallbackException>(error.InnerException);
         Assert.Equal(new byte[] { 0xF0, 0x9F, 0x90, 0x9B }, File.ReadAllBytes(path));
@@ -278,7 +278,7 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [Fact]
     public async Task CancellationDuringReadDisposesFileAndAllowsRetry()
     {
-        var path = WriteFile(Encoding.UTF8.GetBytes(EntryText));
+        string path = WriteFile(Encoding.UTF8.GetBytes(EntryText));
         using var cancellation = new CancellationTokenSource();
         var loader = new LogSnapshotLoader(p => new MutatingFileStream(p, cancellation.Cancel));
 
@@ -291,7 +291,7 @@ public sealed class LogSnapshotLoaderTests : IDisposable
     [Fact]
     public async Task PreCanceledLoadDoesNotOpenFileAndInvalidArgumentsAreRejected()
     {
-        var opened = false;
+        bool opened = false;
         var loader = new LogSnapshotLoader(_ =>
         {
             opened = true;
@@ -312,7 +312,7 @@ public sealed class LogSnapshotLoaderTests : IDisposable
         var source = new OversizedStream();
         var loader = new LogSnapshotLoader(_ => source);
 
-        var error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync("large.log"));
+        LogFileLoadException error = await Assert.ThrowsAsync<LogFileLoadException>(() => loader.LoadAsync("large.log"));
 
         Assert.Contains("too large", error.Message);
         Assert.False(source.CanRead);
@@ -328,8 +328,8 @@ public sealed class LogSnapshotLoaderTests : IDisposable
 
     private string WriteFile(byte[] bytes)
     {
-        Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, "input.log");
+        Directory.CreateDirectory(_directory);
+        string path = Path.Combine(_directory, "input.log");
         File.WriteAllBytes(path, bytes);
         return path;
     }
@@ -341,22 +341,22 @@ public sealed class LogSnapshotLoaderTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(directory))
+        if (Directory.Exists(_directory))
         {
-            Directory.Delete(directory, recursive: true);
+            Directory.Delete(_directory, recursive: true);
         }
     }
 
     private sealed class MutatingFileStream(string path, Action beforeRead, bool everyRead = false)
         : FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous)
     {
-        private bool acted;
+        private bool _acted;
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            if (!acted || everyRead)
+            if (!_acted || everyRead)
             {
-                acted = true;
+                _acted = true;
                 beforeRead();
             }
 
@@ -366,16 +366,16 @@ public sealed class LogSnapshotLoaderTests : IDisposable
 
     private sealed class FailingReadStream(byte[] bytes) : MemoryStream(bytes)
     {
-        private bool readOnce;
+        private bool _readOnce;
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            if (readOnce)
+            if (_readOnce)
             {
                 throw new IOException("Injected read failure");
             }
 
-            readOnce = true;
+            _readOnce = true;
             return base.ReadAsync(buffer[..Math.Min(8, buffer.Length)], cancellationToken);
         }
     }

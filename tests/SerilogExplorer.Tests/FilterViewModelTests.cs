@@ -11,8 +11,8 @@ public sealed class FilterViewModelTests
     [Fact]
     public async Task FilteringUpdatesCountsAndNotificationsWithoutChangingSnapshot()
     {
-        var snapshot = FilterTestData.Snapshot();
-        using var model = Create((_, _) => Task.FromResult(snapshot));
+        LogSnapshot snapshot = FilterTestData.Snapshot();
+        using MainViewModel model = Create((_, _) => Task.FromResult(snapshot));
         await model.OpenCommand.ExecuteAsync(null);
         var changes = new List<string?>();
         model.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
@@ -33,10 +33,10 @@ public sealed class FilterViewModelTests
     [Fact]
     public async Task SelectionIsPreservedWhileVisibleAndClearedWhenNothingMatches()
     {
-        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
         model.SelectedEntry = model.Entries[2];
-        var selected = model.SelectedEntry;
+        LogEntry selected = model.SelectedEntry;
 
         model.SearchText = "service.api";
         Assert.Same(selected, model.SelectedEntry);
@@ -55,9 +55,9 @@ public sealed class FilterViewModelTests
     [Fact]
     public async Task LevelsBoundsAndSearchCombineAndClearRestoresAllControlsAndRows()
     {
-        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
-        foreach (var level in model.Levels)
+        foreach (LogLevelSelection level in model.Levels)
         {
             level.IsSelected = level.Level is LogEventLevel.Information or LogEventLevel.Error;
         }
@@ -83,9 +83,9 @@ public sealed class FilterViewModelTests
     [Fact]
     public async Task DeselectingAllLevelsIsAValidZeroMatchFilter()
     {
-        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
-        foreach (var level in model.Levels)
+        foreach (LogLevelSelection level in model.Levels)
         {
             level.IsSelected = false;
         }
@@ -102,11 +102,11 @@ public sealed class FilterViewModelTests
     [InlineData(false)]
     public async Task InvalidInputRetainsLastValidResultsAndCorrectionAppliesCurrentControls(bool reversedRange)
     {
-        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
         model.SearchText = "service.api";
         model.EndText = "2026/12/02 10:00:03";
-        var previous = model.VisibleEntries;
+        System.Collections.Immutable.ImmutableArray<LogEntry> previous = model.VisibleEntries;
 
         model.StartText = reversedRange ? "2026/12/02 10:00:04" : "2026/02/30 00:00:00";
         model.SearchText = "beta";
@@ -124,9 +124,9 @@ public sealed class FilterViewModelTests
     public async Task FiltersSetBeforeOpenAndChangesDuringLoadingApplyToTheNewSnapshot()
     {
         var pending = new TaskCompletionSource<LogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var model = Create((_, _) => pending.Task);
+        using MainViewModel model = Create((_, _) => pending.Task);
         model.SearchText = "needle";
-        var operation = model.OpenCommand.ExecuteAsync(null);
+        Task operation = model.OpenCommand.ExecuteAsync(null);
         Assert.True(model.IsBusy);
         model.SearchText = "beta";
 
@@ -141,11 +141,11 @@ public sealed class FilterViewModelTests
     [Fact]
     public async Task RefreshWithInvalidDateUsesLastValidFilterAgainstNewData()
     {
-        var original = FilterTestData.Snapshot();
-        var updated = FilterTestData.Snapshot(text: FilterTestData.Text
+        LogSnapshot original = FilterTestData.Snapshot();
+        LogSnapshot updated = FilterTestData.Snapshot(text: FilterTestData.Text
             + "[2026/12/02 10:00:02 Error] : New.Source : new entry\n");
-        var loads = 0;
-        using var model = Create((_, _) => Task.FromResult(++loads == 1 ? original : updated));
+        int loads = 0;
+        using MainViewModel model = Create((_, _) => Task.FromResult(++loads == 1 ? original : updated));
         await model.OpenCommand.ExecuteAsync(null);
         model.StartText = "2026/12/02 10:00:02";
         model.EndText = "2026/12/02 10:00:03";
@@ -166,14 +166,14 @@ public sealed class FilterViewModelTests
     [InlineData(false)]
     public async Task OpenOrRefreshKeepsFiltersAndFailedReadsKeepTheFilteredView(bool openNew)
     {
-        var loads = 0;
-        using var model = Create((path, _) => ++loads == 2 ? throw new IOException("Read failed")
+        int loads = 0;
+        using MainViewModel model = Create((path, _) => ++loads == 2 ? throw new IOException("Read failed")
             : Task.FromResult(FilterTestData.Snapshot(path)));
         await model.OpenCommand.ExecuteAsync(null);
         model.SearchText = "beta";
-        var selected = model.SelectedEntry;
-        var previous = model.VisibleEntries;
-        var command = openNew ? model.OpenCommand : model.RefreshCommand;
+        LogEntry? selected = model.SelectedEntry;
+        System.Collections.Immutable.ImmutableArray<LogEntry> previous = model.VisibleEntries;
+        CommunityToolkit.Mvvm.Input.IAsyncRelayCommand command = openNew ? model.OpenCommand : model.RefreshCommand;
 
         await command.ExecuteAsync(null);
 
@@ -190,8 +190,8 @@ public sealed class FilterViewModelTests
     [Fact]
     public async Task WarningsAndUnrecognizedContentRemainAvailableWhenNoEntriesMatch()
     {
-        var snapshot = FilterTestData.Snapshot(text: "unrecognized prefix\n" + FilterTestData.Text);
-        using var model = Create((_, _) => Task.FromResult(snapshot));
+        LogSnapshot snapshot = FilterTestData.Snapshot(text: "unrecognized prefix\n" + FilterTestData.Text);
+        using MainViewModel model = Create((_, _) => Task.FromResult(snapshot));
         await model.OpenCommand.ExecuteAsync(null);
 
         model.SearchText = "no matching entry";
@@ -210,7 +210,7 @@ public sealed class FilterViewModelTests
     [Fact]
     public async Task NullFilterInputsNormalizeToEmptyAndRestoreUnrestrictedResults()
     {
-        using var model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
         model.SearchText = "needle";
         Assert.Equal(1, model.MatchingEntryCount);

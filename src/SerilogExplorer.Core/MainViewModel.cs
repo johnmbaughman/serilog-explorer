@@ -10,13 +10,13 @@ namespace SerilogExplorer.Core;
 /// <summary>Owns the displayed snapshot. Construct and execute commands on the UI thread.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
-    private readonly Func<string?> selectFile;
-    private readonly Func<string, CancellationToken, Task<LogSnapshot>> loadSnapshot;
-    private readonly ILogger logger;
-    private readonly CancellationTokenSource lifetime = new();
-    private bool disposed;
-    private LogFilter appliedFilter;
-    private bool changingFilters;
+    private readonly Func<string?> _selectFile;
+    private readonly Func<string, CancellationToken, Task<LogSnapshot>> _loadSnapshot;
+    private readonly ILogger _logger;
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _disposed;
+    private LogFilter _appliedFilter;
+    private bool _changingFilters;
 
     public MainViewModel(Func<string?> selectFile,
         Func<string, CancellationToken, Task<LogSnapshot>> loadSnapshot, ILogger logger)
@@ -24,17 +24,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(selectFile);
         ArgumentNullException.ThrowIfNull(loadSnapshot);
         ArgumentNullException.ThrowIfNull(logger);
-        this.selectFile = selectFile;
-        this.loadSnapshot = loadSnapshot;
-        this.logger = logger;
+        _selectFile = selectFile;
+        _loadSnapshot = loadSnapshot;
+        _logger = logger;
         Levels = Enum.GetValues<LogEventLevel>().Select(level => new LogLevelSelection(level)).ToImmutableArray();
-        foreach (var level in Levels)
+        foreach (LogLevelSelection level in Levels)
         {
             level.PropertyChanged += LevelSelectionChanged;
         }
 
         LogFilter.TryCreate(Levels.Select(level => level.Level), "", "", "", out var initialFilter, out _);
-        appliedFilter = initialFilter!;
+        _appliedFilter = initialFilter!;
     }
 
     public string Title => "Serilog Explorer";
@@ -137,11 +137,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ApplyFilters();
     }
 
-    private bool CanOpen() => !IsBusy && !disposed;
+    private bool CanOpen() => !IsBusy && !_disposed;
 
     private bool CanRefresh() => CanOpen() && Snapshot is not null;
 
-    private bool CanClearFilters() => !disposed;
+    private bool CanClearFilters() => !_disposed;
 
     [RelayCommand(CanExecute = nameof(CanOpen))]
     private Task OpenAsync() => LoadAsync(selectNewFile: true);
@@ -162,38 +162,38 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         string? path = null;
         try
         {
-            path = selectNewFile ? selectFile() : Snapshot!.FilePath;
+            path = selectNewFile ? _selectFile() : Snapshot!.FilePath;
             if (path is null)
             {
                 return;
             }
 
             ErrorMessage = "";
-            var loaded = await loadSnapshot(path, lifetime.Token);
-            if (disposed)
+            LogSnapshot loaded = await _loadSnapshot(path, _lifetime.Token);
+            if (_disposed)
             {
                 return;
             }
 
             Snapshot = loaded;
             ApplyFilters(resetSelection: true);
-            logger.Information("Loaded log snapshot {FilePath}: {EntryCount} entries, {WarningCount} warnings",
+            _logger.Information("Loaded log snapshot {FilePath}: {EntryCount} entries, {WarningCount} warnings",
                 loaded.FilePath, Entries.Length, Diagnostics.Length);
         }
         catch (OperationCanceledException)
         {
-            if (!disposed)
+            if (!_disposed)
             {
                 ErrorMessage = "Loading was canceled. The displayed snapshot was kept.";
             }
         }
         catch (Exception exception)
         {
-            if (!disposed)
+            if (!_disposed)
             {
                 ErrorMessage = path is null ? $"Could not select a log file. {exception.Message}"
                     : $"Could not load '{path}'. {exception.Message}";
-                logger.Error(exception, "Log file operation failed for {FilePath}", path);
+                _logger.Error(exception, "Log file operation failed for {FilePath}", path);
             }
         }
         finally
@@ -221,7 +221,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void ApplyFilters(bool resetSelection = false)
     {
-        if (changingFilters || disposed)
+        if (_changingFilters || _disposed)
         {
             return;
         }
@@ -229,14 +229,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (LogFilter.TryCreate(Levels.Where(level => level.IsSelected).Select(level => level.Level),
             StartText, EndText, SearchText, out var filter, out var error))
         {
-            appliedFilter = filter!;
+            _appliedFilter = filter!;
         }
 
         FilterError = error.Length == 0 ? "" : error + " The last valid filters remain applied.";
-        var filtered = appliedFilter.Apply(Entries);
+        ImmutableArray<LogEntry> filtered = _appliedFilter.Apply(Entries);
         // Save selection before notifying the grid, which may clear SelectedItem
         // while its ItemsSource changes. Preserve only entries still in this view.
-        var nextSelection = !resetSelection && SelectedEntry is { } selected
+        LogEntry? nextSelection = !resetSelection && SelectedEntry is { } selected
             && filtered.Any(entry => ReferenceEquals(entry, selected)) ? selected : filtered.FirstOrDefault();
         VisibleEntries = filtered;
         SelectedEntry = nextSelection;
@@ -245,25 +245,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanClearFilters))]
     private void ClearFilters()
     {
-        if (disposed)
+        if (_disposed)
         {
             return;
         }
 
-        changingFilters = true;
+        _changingFilters = true;
         try
         {
             SearchText = "";
             StartText = "";
             EndText = "";
-            foreach (var level in Levels)
+            foreach (LogLevelSelection level in Levels)
             {
                 level.IsSelected = true;
             }
         }
         finally
         {
-            changingFilters = false;
+            _changingFilters = false;
         }
 
         ApplyFilters();
@@ -271,15 +271,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        if (disposed)
+        if (_disposed)
         {
             return;
         }
 
-        disposed = true;
-        lifetime.Cancel();
-        lifetime.Dispose();
-        foreach (var level in Levels)
+        _disposed = true;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        foreach (LogLevelSelection level in Levels)
         {
             level.PropertyChanged -= LevelSelectionChanged;
         }

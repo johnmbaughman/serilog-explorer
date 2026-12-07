@@ -17,7 +17,7 @@ public static class ApplicationLogging
         // The single file sink writes to user data, independent of the working
         // directory and of any file selected for viewing.
         const string pathKey = "Serilog:WriteTo:0:Args:path";
-        var configuredPath = configuration[pathKey];
+        string? configuredPath = configuration[pathKey];
         if (string.IsNullOrWhiteSpace(configuredPath) || Path.IsPathRooted(configuredPath)
             || Path.GetFileName(configuredPath) != configuredPath)
         {

@@ -11,15 +11,15 @@ public sealed class LogFilterTests
     [Fact]
     public void DefaultFiltersKeepEveryEntryInFileOrderWithoutChangingIt()
     {
-        var snapshot = FilterTestData.Snapshot();
-        var entries = snapshot.Content.Entries;
+        LogSnapshot snapshot = FilterTestData.Snapshot();
+        ImmutableArray<LogEntry> entries = snapshot.Content.Entries;
 
-        var filtered = Create().Apply(entries);
+        ImmutableArray<LogEntry> filtered = Create().Apply(entries);
 
         Assert.Equal<LogEntry>(entries, filtered);
         Assert.Equal(snapshot.Content.OriginalText, string.Concat(filtered.Select(entry => entry.RawText)));
         Assert.True(filtered[0].Timestamp > filtered[1].Timestamp);
-        for (var i = 0; i < entries.Length; i++)
+        for (int i = 0; i < entries.Length; i++)
         {
             Assert.Same(entries[i], filtered[i]);
         }
@@ -34,14 +34,14 @@ public sealed class LogFilterTests
     [InlineData(LogEventLevel.Fatal)]
     public void LevelSelectionUsesExactLevels(LogEventLevel level)
     {
-        var filtered = Create(levels: [level]).Apply(FilterTestData.Snapshot().Content.Entries);
+        ImmutableArray<LogEntry> filtered = Create(levels: [level]).Apply(FilterTestData.Snapshot().Content.Entries);
         Assert.Equal(level, Assert.Single(filtered).Level);
     }
 
     [Fact]
     public void MultipleLevelsAreAUnionAndEmptySelectionMatchesNothing()
     {
-        var entries = FilterTestData.Snapshot().Content.Entries;
+        ImmutableArray<LogEntry> entries = FilterTestData.Snapshot().Content.Entries;
 
         Assert.Equal(new[] { LogEventLevel.Error, LogEventLevel.Warning },
             Create(levels: [LogEventLevel.Error, LogEventLevel.Warning]).Apply(entries).Select(entry => entry.Level));
@@ -57,8 +57,10 @@ public sealed class LogFilterTests
     [InlineData(" 2026/12/02 10:00:02 ", " 2026/12/02 10:00:02 ", 2)]
     public void TimeBoundsAreInclusiveOptionalAndDoNotReorderEntries(string start, string end, int count)
     {
-        var entries = FilterTestData.Snapshot().Content.Entries;
-        var filtered = Create(start: start, end: end).Apply(entries);
+        ArgumentNullException.ThrowIfNull(start);
+        ArgumentNullException.ThrowIfNull(end);
+        ImmutableArray<LogEntry> entries = FilterTestData.Snapshot().Content.Entries;
+        ImmutableArray<LogEntry> filtered = Create(start: start, end: end).Apply(entries);
 
         Assert.Equal(count, filtered.Length);
         Assert.Equal(filtered, entries.Where(filtered.Contains));
@@ -80,14 +82,14 @@ public sealed class LogFilterTests
     [InlineData("no such content", 0)]
     public void SearchIsALiteralCaseInsensitiveSubstringOfTheCompleteRawEntry(string search, int count)
     {
-        var filtered = Create(search: search).Apply(FilterTestData.Snapshot().Content.Entries);
+        ImmutableArray<LogEntry> filtered = Create(search: search).Apply(FilterTestData.Snapshot().Content.Entries);
         Assert.Equal(count, filtered.Length);
     }
 
     [Fact]
     public void ActiveFiltersCombineWithAnd()
     {
-        var filtered = Create(levels: [LogEventLevel.Error, LogEventLevel.Information],
+        ImmutableArray<LogEntry> filtered = Create(levels: [LogEventLevel.Error, LogEventLevel.Information],
             start: "2026/12/02 10:00:02", end: "2026/12/02 10:00:03", search: "alpha")
             .Apply(FilterTestData.Snapshot().Content.Entries);
 
@@ -113,11 +115,11 @@ public sealed class LogFilterTests
     [Fact]
     public void DateParsingAndSearchAreCultureIndependent()
     {
-        var culture = CultureInfo.CurrentCulture;
+        CultureInfo culture = CultureInfo.CurrentCulture;
         try
         {
             CultureInfo.CurrentCulture = new("tr-TR");
-            var filtered = Create(start: "2026/12/02 10:00:03", search: "first")
+            ImmutableArray<LogEntry> filtered = Create(start: "2026/12/02 10:00:03", search: "first")
                 .Apply(FilterTestData.Snapshot().Content.Entries);
             Assert.Equal(LogEventLevel.Error, Assert.Single(filtered).Level);
         }
@@ -131,7 +133,7 @@ public sealed class LogFilterTests
     public void SelectedLevelsAreCapturedAndEmptySnapshotsAreValid()
     {
         var levels = new List<LogEventLevel> { LogEventLevel.Error };
-        var filter = Create(levels: levels);
+        LogFilter filter = Create(levels: levels);
         levels.Clear();
 
         Assert.Equal(LogEventLevel.Error, Assert.Single(filter.Apply(FilterTestData.Snapshot().Content.Entries)).Level);

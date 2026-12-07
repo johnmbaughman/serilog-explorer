@@ -11,28 +11,28 @@ public sealed class LogParser
     {
         ArgumentNullException.ThrowIfNull(text);
         cancellationToken.ThrowIfCancellationRequested();
-        var entries = ImmutableArray.CreateBuilder<LogEntry>();
-        var diagnostics = ImmutableArray.CreateBuilder<LogDiagnostic>();
+        ImmutableArray<LogEntry>.Builder entries = ImmutableArray.CreateBuilder<LogEntry>();
+        ImmutableArray<LogDiagnostic>.Builder diagnostics = ImmutableArray.CreateBuilder<LogDiagnostic>();
         Header? current = null;
-        var entryStart = 0;
-        var entryStartLine = 0;
-        var messageStart = 0;
-        var prefixLength = text.Length;
-        var prefixEndLine = 0;
-        var position = 0;
-        var lineNumber = 1;
+        int entryStart = 0;
+        int entryStartLine = 0;
+        int messageStart = 0;
+        int prefixLength = text.Length;
+        int prefixEndLine = 0;
+        int position = 0;
+        int lineNumber = 1;
 
         while (position < text.Length)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var remaining = text.AsSpan(position);
-            var lineLength = remaining.IndexOfAny('\r', '\n');
+            ReadOnlySpan<char> remaining = text.AsSpan(position);
+            int lineLength = remaining.IndexOfAny('\r', '\n');
             if (lineLength < 0)
             {
                 lineLength = remaining.Length;
             }
 
-            var line = remaining[..lineLength];
+            ReadOnlySpan<char> line = remaining[..lineLength];
             if (TryReadHeader(line, out var header))
             {
                 if (current is { } previous)
@@ -60,7 +60,7 @@ public sealed class LogParser
             position += lineLength;
             if (position < text.Length)
             {
-                var newline = text[position++];
+                char newline = text[position++];
                 if (newline == '\r' && position < text.Length && text[position] == '\n')
                 {
                     position++;
@@ -104,7 +104,7 @@ public sealed class LogParser
             return false;
         }
 
-        var levelEnd = line[21..].IndexOf("] : ");
+        int levelEnd = line[21..].IndexOf("] : ");
         if (levelEnd < 0)
         {
             return false;
@@ -126,8 +126,8 @@ public sealed class LogParser
             return false;
         }
 
-        var sourceStart = levelEnd + 4;
-        var sourceLength = line[sourceStart..].IndexOf(" : ");
+        int sourceStart = levelEnd + 4;
+        int sourceLength = line[sourceStart..].IndexOf(" : ");
         if (sourceLength < 0)
         {
             return false;

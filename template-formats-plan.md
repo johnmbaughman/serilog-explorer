@@ -97,6 +97,10 @@ Add immutable settings/catalog/history models, two defaults, unique names, clone
 
 The basic style tool was run on changed C# files, with ReSharper skipped. Formatting and braces were reviewed; the tool also reports disabled (`:none`) var preferences and spacing in normal multiline calls/chains. These diagnostics are not a claim of analyzer-clean acceptance. No packages were added. Catalog syntax/readability validation and wiring history into successful Open operations remain in their planned stages.
 
+**Repository-wide style follow-up, 2026-12-06.** Checked all 24 repository C# files with StyleEnforcer and reviewed/applied its fix output, supplemented by the .NET formatter and symbol-aware field renames. Updated 18 files for `_camelCase` private fields, unnecessary `this` qualifiers, explicit local types where the type is not apparent, braces, and spacing. Retained CommunityToolkit-generated properties/commands. Added null guards to the theory inputs responsible for the two CA1062 warnings. Release build now passes with zero warnings/errors; all 138 Core/WPF tests and 10 FlaUI scenarios pass. Results are under ignored `artifacts/acceptance/2026-12-06-style/`.
+
+The basic StyleEnforcer check still reports apparent `var` initializers permitted by `csharp_style_var_when_type_is_apparent = true:warning`, compact initializers/blocks preserved by the formatter, and whitespace in multiline calls, records, and fluent chains. These findings were reviewed rather than forcing conflicting formatting or changing `.editorconfig`. Per-file reports are under ignored `artifacts/style/after-*.json`; ReSharper was skipped. The .NET whitespace verification and Git whitespace check pass.
+
 ### Stage 7 — Template-aware reading
 
 Add core-component/readability validation and a compiled reading description. Extend the existing parser/loader to use a selected definition while retaining the current default behavior. Preserve timestamp precision/offsets and adapt filtering as specified. Add real-Serilog compatibility fixtures and tests for supported and rejected layouts, optional fields, literals, multiline data, and failure preservation.

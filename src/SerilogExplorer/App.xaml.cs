@@ -14,7 +14,7 @@ public partial class App : Application
 
         try
         {
-            var logDirectory = Path.Combine(
+            string logDirectory = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "SerilogExplorer", "logs");
             Log.Logger = ApplicationLogging.Create(

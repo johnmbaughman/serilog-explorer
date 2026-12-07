@@ -11,7 +11,7 @@ public sealed class MainViewModelTests
     [Fact]
     public void InitialStateIdentifiesApplicationAndDoesNotClaimAFileIsLoaded()
     {
-        using var viewModel = Create(() => null, (_, _) => throw new InvalidOperationException());
+        using MainViewModel viewModel = Create(() => null, (_, _) => throw new InvalidOperationException());
 
         Assert.Equal("Serilog Explorer", viewModel.Title);
         Assert.Equal("No log file loaded", viewModel.Status);
@@ -25,8 +25,8 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task OpenPublishesSnapshotWarningsSelectionAndNotifications()
     {
-        var snapshot = Snapshot("first.log", "unrecognized\n" + Entry("first") + Entry("second"));
-        using var viewModel = Create(() => "first.log", (_, _) => Task.FromResult(snapshot));
+        LogSnapshot snapshot = Snapshot("first.log", "unrecognized\n" + Entry("first") + Entry("second"));
+        using MainViewModel viewModel = Create(() => "first.log", (_, _) => Task.FromResult(snapshot));
         var changed = new List<string?>();
         viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
@@ -53,11 +53,11 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task RefreshUsesCurrentPathAndReplacesSnapshotWithoutOpeningPicker()
     {
-        var picks = 0;
+        int picks = 0;
         var loads = new List<string>();
-        var original = Snapshot("first.log", Entry("original"));
-        var refreshed = Snapshot("first.log", Entry("new") + Entry("another"));
-        using var viewModel = Create(() => { picks++; return "first.log"; }, (path, _) =>
+        LogSnapshot original = Snapshot("first.log", Entry("original"));
+        LogSnapshot refreshed = Snapshot("first.log", Entry("new") + Entry("another"));
+        using MainViewModel viewModel = Create(() => { picks++; return "first.log"; }, (path, _) =>
         {
             loads.Add(path);
             return Task.FromResult(loads.Count == 1 ? original : refreshed);
@@ -78,11 +78,11 @@ public sealed class MainViewModelTests
     [InlineData(false)]
     public async Task FailedOpenOrRefreshRetainsDisplayedStateAndRetryRecovers(bool openNewFile)
     {
-        var first = Snapshot("first.log", "prefix\n" + Entry("first") + Entry("second"));
-        var recovered = Snapshot(openNewFile ? "second.log" : "first.log", Entry("recovered"));
-        var attempts = 0;
-        var picks = 0;
-        using var viewModel = Create(() => picks++ == 0 ? "first.log" : "second.log", (_, _) =>
+        LogSnapshot first = Snapshot("first.log", "prefix\n" + Entry("first") + Entry("second"));
+        LogSnapshot recovered = Snapshot(openNewFile ? "second.log" : "first.log", Entry("recovered"));
+        int attempts = 0;
+        int picks = 0;
+        using MainViewModel viewModel = Create(() => picks++ == 0 ? "first.log" : "second.log", (_, _) =>
         {
             attempts++;
             if (attempts == 2)
@@ -94,8 +94,8 @@ public sealed class MainViewModelTests
         });
         await viewModel.OpenCommand.ExecuteAsync(null);
         viewModel.SelectedEntry = viewModel.Entries[1];
-        var selected = viewModel.SelectedEntry;
-        var command = openNewFile ? viewModel.OpenCommand : viewModel.RefreshCommand;
+        LogEntry selected = viewModel.SelectedEntry;
+        CommunityToolkit.Mvvm.Input.IAsyncRelayCommand command = openNewFile ? viewModel.OpenCommand : viewModel.RefreshCommand;
 
         await command.ExecuteAsync(null);
 
@@ -122,11 +122,11 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task PickerCancellationLeavesSnapshotSelectionAndExistingErrorUnchanged()
     {
-        var cancel = true;
-        var fail = false;
-        var snapshot = Snapshot("first.log", Entry("first"));
-        var calls = 0;
-        using var viewModel = Create(() => cancel ? null : "first.log", (_, _) =>
+        bool cancel = true;
+        bool fail = false;
+        LogSnapshot snapshot = Snapshot("first.log", Entry("first"));
+        int calls = 0;
+        using MainViewModel viewModel = Create(() => cancel ? null : "first.log", (_, _) =>
         {
             calls++;
             return fail ? throw new IOException("Failure") : Task.FromResult(snapshot);
@@ -140,8 +140,8 @@ public sealed class MainViewModelTests
         await viewModel.OpenCommand.ExecuteAsync(null);
         fail = true;
         await viewModel.RefreshCommand.ExecuteAsync(null);
-        var error = viewModel.ErrorMessage;
-        var selected = viewModel.SelectedEntry;
+        string error = viewModel.ErrorMessage;
+        LogEntry? selected = viewModel.SelectedEntry;
         cancel = true;
 
         await viewModel.OpenCommand.ExecuteAsync(null);
@@ -157,14 +157,14 @@ public sealed class MainViewModelTests
     public async Task SharedBusyGuardPreventsOverlappingCommandsAndStaleResults()
     {
         var pending = new TaskCompletionSource<LogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var loads = 0;
-        var picks = 0;
-        using var viewModel = Create(() => { picks++; return "first.log"; }, (_, _) =>
+        int loads = 0;
+        int picks = 0;
+        using MainViewModel viewModel = Create(() => { picks++; return "first.log"; }, (_, _) =>
         {
             loads++;
             return pending.Task;
         });
-        var initial = viewModel.OpenCommand.ExecuteAsync(null);
+        Task initial = viewModel.OpenCommand.ExecuteAsync(null);
         Assert.True(viewModel.IsBusy);
         Assert.False(viewModel.OpenCommand.CanExecute(null));
         Assert.False(viewModel.RefreshCommand.CanExecute(null));
@@ -173,7 +173,7 @@ public sealed class MainViewModelTests
         Assert.Equal(1, loads);
         Assert.Equal(1, picks);
 
-        var snapshot = Snapshot("first.log", Entry("first"));
+        LogSnapshot snapshot = Snapshot("first.log", Entry("first"));
         pending.SetResult(snapshot);
         await initial;
 
@@ -188,7 +188,7 @@ public sealed class MainViewModelTests
     [InlineData("not a supported entry", "No supported entries found", 1)]
     public async Task EmptyAndUnrecognizedSnapshotsHaveUsefulStates(string text, string description, int warnings)
     {
-        using var viewModel = Create(() => "empty.log", (_, _) => Task.FromResult(Snapshot("empty.log", text)));
+        using MainViewModel viewModel = Create(() => "empty.log", (_, _) => Task.FromResult(Snapshot("empty.log", text)));
 
         await viewModel.OpenCommand.ExecuteAsync(null);
 
@@ -204,7 +204,7 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task PickerFailureIsReportedAndCommandsRecover()
     {
-        using var viewModel = Create(() => throw new InvalidOperationException("Dialog failed"), (_, _) => throw new InvalidOperationException());
+        using MainViewModel viewModel = Create(() => throw new InvalidOperationException("Dialog failed"), (_, _) => throw new InvalidOperationException());
 
         await viewModel.OpenCommand.ExecuteAsync(null);
 
@@ -221,12 +221,12 @@ public sealed class MainViewModelTests
     {
         var pending = new TaskCompletionSource<LogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken token = default;
-        var viewModel = Create(() => "first.log", (_, cancellationToken) =>
+        MainViewModel viewModel = Create(() => "first.log", (_, cancellationToken) =>
         {
             token = cancellationToken;
             return pending.Task;
         });
-        var operation = viewModel.OpenCommand.ExecuteAsync(null);
+        Task operation = viewModel.OpenCommand.ExecuteAsync(null);
 
         viewModel.Dispose();
         viewModel.Dispose();
@@ -244,9 +244,9 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task LoadCancellationKeepsPreviousSnapshotAndCommandsRecover()
     {
-        var attempts = 0;
-        var snapshot = Snapshot("first.log", Entry("first"));
-        using var viewModel = Create(() => "first.log", (_, _) => ++attempts == 1
+        int attempts = 0;
+        LogSnapshot snapshot = Snapshot("first.log", Entry("first"));
+        using MainViewModel viewModel = Create(() => "first.log", (_, _) => ++attempts == 1
             ? Task.FromResult(snapshot) : Task.FromCanceled<LogSnapshot>(new CancellationToken(true)));
         await viewModel.OpenCommand.ExecuteAsync(null);
 
@@ -264,16 +264,16 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task PendingRefreshKeepsPreviousRowsAndSelectionAndRejectsNewOpen()
     {
-        var original = Snapshot("first.log", Entry("first") + Entry("second"));
+        LogSnapshot original = Snapshot("first.log", Entry("first") + Entry("second"));
         var pending = new TaskCompletionSource<LogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var calls = 0;
-        var picks = 0;
-        using var viewModel = Create(() => { picks++; return "first.log"; }, (_, _) => ++calls == 1
+        int calls = 0;
+        int picks = 0;
+        using MainViewModel viewModel = Create(() => { picks++; return "first.log"; }, (_, _) => ++calls == 1
             ? Task.FromResult(original) : pending.Task);
         await viewModel.OpenCommand.ExecuteAsync(null);
         viewModel.SelectedEntry = original.Content.Entries[1];
 
-        var refresh = viewModel.RefreshCommand.ExecuteAsync(null);
+        Task refresh = viewModel.RefreshCommand.ExecuteAsync(null);
         Assert.True(viewModel.IsBusy);
         Assert.Same(original, viewModel.Snapshot);
         Assert.Equal(original.Content.Entries[1], viewModel.SelectedEntry);
@@ -282,7 +282,7 @@ public sealed class MainViewModelTests
         Assert.Equal(1, picks);
         Assert.Equal(2, calls);
 
-        var updated = Snapshot("first.log", Entry("updated"));
+        LogSnapshot updated = Snapshot("first.log", Entry("updated"));
         pending.SetResult(updated);
         await refresh;
         Assert.Same(updated, viewModel.Snapshot);
@@ -292,8 +292,8 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task InitialLoadFailureKeepsEmptyStateAndAllowsNewOpen()
     {
-        var fail = true;
-        using var viewModel = Create(() => "first.log", (_, _) => fail
+        bool fail = true;
+        using MainViewModel viewModel = Create(() => "first.log", (_, _) => fail
             ? throw new IOException("Initial read failed") : Task.FromResult(Snapshot("first.log", Entry("retry"))));
 
         await viewModel.OpenCommand.ExecuteAsync(null);

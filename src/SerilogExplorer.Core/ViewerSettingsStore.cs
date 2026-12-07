@@ -8,8 +8,8 @@ namespace SerilogExplorer.Core;
 /// <summary>Coordinates targeted settings changes through a stable Windows lock file.</summary>
 public sealed class ViewerSettingsStore
 {
-    private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly StringComparer _names = StringComparer.OrdinalIgnoreCase;
+    private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
@@ -18,8 +18,8 @@ public sealed class ViewerSettingsStore
         RespectNullableAnnotations = true,
         AllowDuplicateProperties = false
     };
-    private readonly string path;
-    private readonly Action<string, string, bool> commit;
+    private readonly string _path;
+    private readonly Action<string, string, bool> _commit;
 
     public ViewerSettingsStore(string path) : this(path, CommitFile)
     {
@@ -27,8 +27,8 @@ public sealed class ViewerSettingsStore
 
     internal ViewerSettingsStore(string settingsPath, Action<string, string, bool> atomicCommit)
     {
-        path = Path.GetFullPath(settingsPath);
-        commit = atomicCommit;
+        _path = Path.GetFullPath(settingsPath);
+        _commit = atomicCommit;
     }
 
     public ViewerSettings LoadOrCreate() => Transact(null);
@@ -41,14 +41,14 @@ public sealed class ViewerSettingsStore
 
     public ViewerSettings UpdateTemplate(LogTemplate original, LogTemplate replacement) => Transact(settings =>
     {
-        var index = FindOriginal(settings, original);
+        int index = FindOriginal(settings, original);
         replacement = Normalize(replacement);
         return settings with
         {
             Templates = settings.Templates.SetItem(index, replacement),
             History = settings.History with
             {
-                Files = settings.History.Files.Select(file => Names.Equals(file.TemplateName, original.Name)
+                Files = settings.History.Files.Select(file => _names.Equals(file.TemplateName, original.Name)
                     ? file with
                     {
                         TemplateName = replacement.Name
@@ -59,13 +59,13 @@ public sealed class ViewerSettingsStore
 
     public ViewerSettings DeleteTemplate(LogTemplate original) => Transact(settings =>
     {
-        var index = FindOriginal(settings, original);
+        int index = FindOriginal(settings, original);
         return settings with
         {
             Templates = settings.Templates.RemoveAt(index),
             History = settings.History with
             {
-                Files = settings.History.Files.Select(file => Names.Equals(file.TemplateName, original.Name)
+                Files = settings.History.Files.Select(file => _names.Equals(file.TemplateName, original.Name)
                     ? file with
                     {
                         TemplateName = null
@@ -76,12 +76,12 @@ public sealed class ViewerSettingsStore
 
     public LogTemplate CreateClone(string sourceName)
     {
-        var settings = LoadOrCreate();
-        var source = settings.Templates.FirstOrDefault(item => Names.Equals(item.Name, sourceName))
+        ViewerSettings settings = LoadOrCreate();
+        LogTemplate source = settings.Templates.FirstOrDefault(item => _names.Equals(item.Name, sourceName))
             ?? throw new InvalidOperationException("The source template no longer exists.");
-        var baseName = Regex.Replace(source.Name, @"(?: \([1-9][0-9]*\))+$", "");
-        var suffix = 1;
-        while (settings.Templates.Any(item => Names.Equals(item.Name, $"{baseName} ({suffix})")))
+        string baseName = Regex.Replace(source.Name, @"(?: \([1-9][0-9]*\))+$", "");
+        int suffix = 1;
+        while (settings.Templates.Any(item => _names.Equals(item.Name, $"{baseName} ({suffix})")))
         {
             suffix++;
         }
@@ -93,27 +93,27 @@ public sealed class ViewerSettingsStore
 
     public ViewerSettings RecordOpen(string filePath, string templateName) => Transact(settings =>
     {
-        var template = settings.Templates.FirstOrDefault(item => Names.Equals(item.Name, templateName))
+        LogTemplate template = settings.Templates.FirstOrDefault(item => _names.Equals(item.Name, templateName))
             ?? throw new InvalidOperationException("Select an existing template before recording an opened file.");
-        var fullPath = Path.GetFullPath(filePath);
-        var folder = Path.GetDirectoryName(fullPath)
+        string fullPath = Path.GetFullPath(filePath);
+        string folder = Path.GetDirectoryName(fullPath)
             ?? throw new ArgumentException("A log file must have a parent folder.", nameof(filePath));
         return settings with
         {
             History = new(
-                settings.History.Files.Where(file => !Names.Equals(file.Path, fullPath))
+                settings.History.Files.Where(file => !_names.Equals(file.Path, fullPath))
                     .Prepend(new RecentLogFile(fullPath, template.Name)).Take(20).ToImmutableArray(),
-                settings.History.Folders.Where(item => !Names.Equals(item, folder))
+                settings.History.Folders.Where(item => !_names.Equals(item, folder))
                     .Prepend(folder).Take(20).ToImmutableArray())
         };
     });
 
     private ViewerSettings Transact(Func<ViewerSettings, ViewerSettings>? update)
     {
-        using var settingsLock = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        var originalBytes = ReadBytes();
-        var settings = originalBytes is null ? ViewerSettings.Defaults : Deserialize(originalBytes);
-        var result = update is null ? settings : update(settings);
+        using var settingsLock = new FileStream(_path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        byte[]? originalBytes = ReadBytes();
+        ViewerSettings settings = originalBytes is null ? ViewerSettings.Defaults : Deserialize(originalBytes);
+        ViewerSettings result = update is null ? settings : update(settings);
         Validate(result);
         if (originalBytes is null || update is not null)
         {
@@ -126,7 +126,7 @@ public sealed class ViewerSettingsStore
     {
         try
         {
-            return File.ReadAllBytes(path);
+            return File.ReadAllBytes(_path);
         }
         catch (FileNotFoundException)
         {
@@ -138,33 +138,33 @@ public sealed class ViewerSettingsStore
     {
         try
         {
-            var settings = JsonSerializer.Deserialize<ViewerSettings>(bytes, JsonOptions)
+            ViewerSettings settings = JsonSerializer.Deserialize<ViewerSettings>(bytes, _jsonOptions)
                 ?? throw new InvalidDataException("Settings must contain a JSON object.");
             Validate(settings);
             return settings;
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException($"Invalid settings in '{path}'. The file was preserved.", exception);
+            throw new InvalidDataException($"Invalid settings in '{_path}'. The file was preserved.", exception);
         }
     }
 
     private void Save(ViewerSettings settings, byte[]? originalBytes)
     {
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(stream, settings, JsonOptions);
+                JsonSerializer.Serialize(stream, settings, _jsonOptions);
                 stream.Flush(true);
             }
-            var current = ReadBytes();
+            byte[]? current = ReadBytes();
             if (originalBytes is null ? current is not null : current is null || !originalBytes.AsSpan().SequenceEqual(current))
             {
                 throw new IOException("Settings changed outside this application. Reload and retry.");
             }
-            commit(temporary, path, originalBytes is not null);
+            _commit(temporary, _path, originalBytes is not null);
         }
         finally
         {
@@ -191,7 +191,7 @@ public sealed class ViewerSettingsStore
 
     private static int FindOriginal(ViewerSettings settings, LogTemplate original)
     {
-        for (var index = 0; index < settings.Templates.Length; index++)
+        for (int index = 0; index < settings.Templates.Length; index++)
         {
             if (settings.Templates[index] == original)
             {
@@ -208,8 +208,8 @@ public sealed class ViewerSettingsStore
         {
             throw new InvalidDataException("Settings require templates and history arrays.");
         }
-        var names = new HashSet<string>(Names);
-        foreach (var template in settings.Templates)
+        var names = new HashSet<string>(_names);
+        foreach (LogTemplate template in settings.Templates)
         {
             if (template is null || string.IsNullOrWhiteSpace(template.Name) || template.Name != template.Name.Trim() ||
                 string.IsNullOrWhiteSpace(template.Template) || !names.Add(template.Name))
@@ -217,12 +217,12 @@ public sealed class ViewerSettingsStore
                 throw new InvalidDataException("Template names must be trimmed, nonblank and unique; template text is required.");
             }
         }
-        var paths = new HashSet<string>(Names);
+        var paths = new HashSet<string>(_names);
         if (settings.History.Files.Length > 20 || settings.History.Folders.Length > 20)
         {
             throw new InvalidDataException("History is limited to 20 files and 20 folders.");
         }
-        foreach (var file in settings.History.Files)
+        foreach (RecentLogFile file in settings.History.Files)
         {
             if (file is null || !IsNormalizedPath(file.Path) || !paths.Add(file.Path) ||
                 file.TemplateName is not null && !names.Contains(file.TemplateName))
@@ -231,7 +231,7 @@ public sealed class ViewerSettingsStore
             }
         }
         paths.Clear();
-        foreach (var folder in settings.History.Folders)
+        foreach (string folder in settings.History.Folders)
         {
             if (!IsNormalizedPath(folder) || !paths.Add(folder))
             {
@@ -248,7 +248,7 @@ public sealed class ViewerSettingsStore
         }
         try
         {
-            return Names.Equals(value, Path.GetFullPath(value));
+            return _names.Equals(value, Path.GetFullPath(value));
         }
         catch (ArgumentException)
         {
