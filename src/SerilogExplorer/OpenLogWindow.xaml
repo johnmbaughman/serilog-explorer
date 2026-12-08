@@ -1,0 +1,74 @@
+<Window x:Class="SerilogExplorer.OpenLogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Open Log" Width="820" Height="640" MinWidth="680" MinHeight="600"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource MaterialDesignWindow}">
+    <Window.Resources>
+        <Style x:Key="Feedback" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock Text="{Binding ValidationMessage}" Style="{StaticResource Feedback}" AutomationProperties.AutomationId="OpenValidation" />
+            <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource Feedback}" FontWeight="SemiBold"
+                       AutomationProperties.AutomationId="OpenError" AutomationProperties.LiveSetting="Assertive" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="_Open" Click="AcceptSelection" IsEnabled="{Binding CanOpen}" IsDefault="True"
+                        AutomationProperties.AutomationId="ConfirmOpenLog" Margin="0,0,8,0" />
+                <Button Content="_Cancel" IsCancel="True" AutomationProperties.AutomationId="CancelOpenLog" />
+            </StackPanel>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <TextBlock Text="Open Log" FontSize="24" FontWeight="SemiBold" />
+                <TextBlock Text="Choose a file and its output template. Opening takes a new read-only snapshot."
+                           TextWrapping="Wrap" Margin="0,4,0,12" />
+                <Label Content="_Path" Target="{Binding ElementName=PathInput}" Padding="0" />
+                <DockPanel Margin="0,4,0,12">
+                    <Button DockPanel.Dock="Right" Content="_Browse…" Click="BrowseFile" AutomationProperties.AutomationId="BrowseLogFile" Margin="8,0,0,0" />
+                    <TextBox x:Name="PathInput" Text="{Binding PathText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="OpenLogPath" AutomationProperties.Name="Log file path" />
+                </DockPanel>
+                <Label Content="_Template (required)" Target="{Binding ElementName=TemplateInput}" Padding="0" />
+                <DockPanel Margin="0,4,0,4">
+                    <Button DockPanel.Dock="Right" Content="Te_mplates…" Click="ManageTemplates" AutomationProperties.AutomationId="OpenManageTemplates" Margin="8,0,0,0" />
+                    <Button DockPanel.Dock="Right" Content="Re_load" Command="{Binding ReloadCommand}" AutomationProperties.AutomationId="ReloadOpenChoices" Margin="8,0,0,0" />
+                    <ComboBox x:Name="TemplateInput" ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}"
+                              DisplayMemberPath="Name" AutomationProperties.AutomationId="OpenLogTemplate" AutomationProperties.Name="Required log template">
+                        <ComboBox.ItemContainerStyle>
+                            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                            </Style>
+                        </ComboBox.ItemContainerStyle>
+                    </ComboBox>
+                </DockPanel>
+                <TextBlock Text="The selected definition is used exactly; formats are never detected automatically."
+                           TextWrapping="Wrap" Margin="0,0,0,8" />
+                <TextBlock Text="{Binding SettingsWarning}" Style="{StaticResource Feedback}" FontWeight="SemiBold"
+                           AutomationProperties.AutomationId="OpenSettingsWarning" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="Recent files" FontWeight="SemiBold" Margin="0,16,0,4" />
+                <ComboBox ItemsSource="{Binding RecentFiles}" SelectedItem="{Binding SelectedRecentFile, Mode=TwoWay}"
+                          DisplayMemberPath="Path" AutomationProperties.AutomationId="RecentLogFiles" AutomationProperties.Name="Recent files with remembered templates">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Path}" />
+                            <Setter Property="ToolTip" Value="{Binding Path}" />
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                </ComboBox>
+                <TextBlock Text="Recent folders (used by Browse)" FontWeight="SemiBold" Margin="0,16,0,4" />
+                <ComboBox ItemsSource="{Binding RecentFolders}" SelectedItem="{Binding SelectedRecentFolder, Mode=TwoWay}"
+                          AutomationProperties.AutomationId="RecentLogFolders" AutomationProperties.Name="Recent folders used by Browse" />
+                <TextBlock Text="Only successful reads update history. Canceled browsing and failed reads leave it unchanged."
+                           TextWrapping="Wrap" Margin="0,12,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

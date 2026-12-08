@@ -56,8 +56,12 @@
             <TextBlock AutomationProperties.AutomationId="ApplicationHeading"
                        Text="{Binding Title}" FontSize="26" FontWeight="SemiBold" />
         </DockPanel>
-        <TextBlock Grid.Row="1" Text="{Binding CurrentFilePath}" ToolTip="{Binding CurrentFilePath}"
-                   AutomationProperties.AutomationId="CurrentFilePath" TextTrimming="CharacterEllipsis" />
+        <StackPanel Grid.Row="1">
+            <TextBlock Text="{Binding CurrentFilePath}" ToolTip="{Binding CurrentFilePath}"
+                       AutomationProperties.AutomationId="CurrentFilePath" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding CurrentTemplateName}" Style="{StaticResource OptionalMessage}"
+                       AutomationProperties.AutomationId="CurrentTemplateName" />
+        </StackPanel>
         <ProgressBar Grid.Row="2" IsIndeterminate="True" Height="4" Margin="0,8,0,4"
                      AutomationProperties.Name="Loading snapshot">
             <ProgressBar.Style>
@@ -123,6 +127,8 @@
             <TextBlock AutomationProperties.AutomationId="LoadError" Text="{Binding ErrorMessage}"
                        AutomationProperties.LiveSetting="Assertive"
                        Style="{StaticResource OptionalMessage}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding HistoryWarning}" Style="{StaticResource OptionalMessage}"
+                       AutomationProperties.AutomationId="HistoryWarning" AutomationProperties.LiveSetting="Polite" />
             <TextBlock AutomationProperties.AutomationId="WarningSummary" Text="{Binding WarningSummary}"
                        Style="{StaticResource OptionalMessage}" />
         </StackPanel>
@@ -169,12 +175,25 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <TextBlock Text="{Binding SelectedEntryLocation}" Margin="0,4" />
                     <TextBox Grid.Row="1" Text="{Binding SelectedEntry.SourceContext, Mode=OneWay}"
                              IsReadOnly="True" AutomationProperties.Name="Source context" Margin="0,0,0,8" />
-                    <TextBox Grid.Row="2" Text="{Binding SelectedEntry.Message, Mode=OneWay}"
+                    <TextBox Grid.Row="2" Text="{Binding SelectedEntryFields, Mode=OneWay}" MaxHeight="90"
+                             AutomationProperties.AutomationId="EntryFields" AutomationProperties.Name="Additional rendered core fields">
+                        <TextBox.Style>
+                            <Style TargetType="TextBox" BasedOn="{StaticResource DetailText}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBox.Style>
+                    </TextBox>
+                    <TextBox Grid.Row="3" Text="{Binding SelectedEntry.Message, Mode=OneWay}"
                              Style="{StaticResource DetailText}" AutomationProperties.AutomationId="EntryMessage"
                              AutomationProperties.Name="Complete message and exception text" />
                 </Grid>

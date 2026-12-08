@@ -7,8 +7,21 @@ using SerilogExplorer.Core;
 namespace SerilogExplorer.Tests;
 
 /// <summary>Tests observable filtering, selection, and failure preservation.</summary>
-public sealed class FilterViewModelTests
+public sealed class FilterViewModelTests : IDisposable
 {
+    private readonly string _settingsDirectory = Path.Combine(Path.GetTempPath(), "SerilogExplorer-viewer-" + Guid.NewGuid().ToString("N"));
+    private readonly ViewerSettingsStore _settingsStore;
+
+    /// <summary>Creates isolated real settings for refresh resolution and post-read history transactions.</summary>
+    public FilterViewModelTests()
+    {
+        Directory.CreateDirectory(_settingsDirectory);
+        _settingsStore = new(Path.Combine(_settingsDirectory, "settings.json"));
+    }
+
+    /// <summary>Deletes settings owned by this test fixture after viewer commands have completed.</summary>
+    public void Dispose() => Directory.Delete(_settingsDirectory, true);
+
     /// <summary>Verifies: filtering updates counts and notifications without changing snapshot.</summary>
     /// <returns>A task that completes after the scenario assertions and cleanup.</returns>
     [Fact]
@@ -225,8 +238,9 @@ public sealed class FilterViewModelTests
         Assert.Equal(snapshot.Content.OriginalText, model.Snapshot!.Content.OriginalText);
     }
 
-    private static MainViewModel Create(Func<string, CancellationToken, Task<LogSnapshot>> loader)
-        => new(() => "filter.log", loader, Mock.Of<ILogger>());
+    private MainViewModel Create(Func<string, CancellationToken, Task<LogSnapshot>> loader)
+        => new(_ => new("filter.log", CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])),
+            (request, token) => loader(request.FilePath, token), _settingsStore, Mock.Of<ILogger>());
 
     /// <summary>Verifies: null filter inputs normalize to empty and restore unrestricted results.</summary>
     /// <returns>A task that completes after the scenario assertions and cleanup.</returns>

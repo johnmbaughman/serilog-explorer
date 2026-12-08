@@ -368,53 +368,6 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
         });
     }
 
-    private static void OpenFile(Application application, UIA3Automation automation, Window window, string? path,
-        bool useKeyboardShortcut = false)
-    {
-        if (useKeyboardShortcut)
-        {
-            AutomationElement search = FindElement(window, "SearchText");
-            search.Focus();
-            Retry.WhileFalse(() => search.Properties.HasKeyboardFocus.ValueOrDefault,
-                timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
-            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_O);
-        }
-        else
-        {
-            FindElement(window, "OpenLogFile").AsButton().Invoke();
-        }
-        // Native dialog creation can transiently time out in the UIA provider.
-        // Retry the lookup; never treat a provider failure as a closed dialog.
-        Window dialog = Retry.WhileNull(FindDialog,
-            timeout: TimeSpan.FromSeconds(30), ignoreException: true, throwOnTimeout: true).Result!;
-        if (path is null)
-        {
-            dialog.Patterns.Window.Pattern.Close();
-            WaitForDialogClose();
-            return;
-        }
-
-        AutomationElement filename = FindElement(dialog, "1148");
-        AutomationElement? edit = filename.ControlType == ControlType.Edit ? filename
-            : filename.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit));
-        Assert.NotNull(edit);
-        edit.AsTextBox().Text = path;
-        Retry.WhileFalse(() => edit.AsTextBox().Text == path, timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true);
-        edit.Focus();
-        Retry.WhileFalse(() => edit.Properties.HasKeyboardFocus.ValueOrDefault,
-            timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
-        Keyboard.Type(VirtualKeyShort.RETURN);
-        WaitForDialogClose();
-
-        void WaitForDialogClose()
-            => Retry.WhileTrue(() => FindDialog() is not null, timeout: TimeSpan.FromSeconds(30),
-                ignoreException: true, throwOnTimeout: true);
-
-        Window? FindDialog() => window.FindFirstChild(cf => cf.ByControlType(ControlType.Window)
-            .And(cf.ByName("Open log file")))?.AsWindow()
-            ?? application.GetAllTopLevelWindows(automation).FirstOrDefault(candidate => candidate.Title == "Open log file");
-    }
-
     private static void WaitForStatus(Window window, string expected)
         => Retry.WhileFalse(() => FindElement(window, "ViewerStatus").Name == expected,
             timeout: TimeSpan.FromSeconds(15), throwOnTimeout: true);
@@ -430,11 +383,15 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
         Assert.True(File.Exists(Path.Combine(sourceDirectory, "SerilogExplorer.exe")),
             "Build the UI test project before running it; AppUnderTest must contain the application.");
 
-        foreach (string sourceFile in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
+        // Copy once per fixture so scenarios that restart the process keep their actual saved settings.
+        if (!File.Exists(Path.Combine(_applicationDirectory, "SerilogExplorer.exe")))
         {
-            string destination = Path.Combine(_applicationDirectory, Path.GetRelativePath(sourceDirectory, sourceFile));
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(sourceFile, destination);
+            foreach (string sourceFile in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
+            {
+                string destination = Path.Combine(_applicationDirectory, Path.GetRelativePath(sourceDirectory, sourceFile));
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(sourceFile, destination);
+            }
         }
 
         if (malformedConfiguration)

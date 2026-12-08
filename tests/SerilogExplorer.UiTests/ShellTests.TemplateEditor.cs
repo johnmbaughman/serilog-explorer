@@ -145,7 +145,7 @@ public sealed partial class ShellTests
             confirmation = Retry.WhileNull(() => FindOwnedWindow(application, automation, editor, "Unsaved template"),
                 timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true).Result!;
             confirmation.FindAllDescendants().First(item => item.ControlType == ControlType.Button && item.Name == "Yes").AsButton().Invoke();
-            WaitUntil(() => FindOwnedWindow(application, automation, window, "Log templates") is null);
+            WaitForOwnedWindowClosed(application, automation, window, "Log templates");
             Assert.Equal(before, File.ReadAllBytes(settingsPath));
         });
     }
@@ -157,14 +157,7 @@ public sealed partial class ShellTests
             timeout: TimeSpan.FromSeconds(15), throwOnTimeout: true).Result!;
     }
 
-    private static Window? FindOwnedWindow(Application application, UIA3Automation automation, Window owner, string title)
-        => owner.FindFirstChild(cf => cf.ByControlType(ControlType.Window).And(cf.ByName(title)))?.AsWindow()
-            ?? application.GetAllTopLevelWindows(automation).FirstOrDefault(item => item.Title == title);
-
     private static void InvokeEditor(Window editor, string id) => FindElement(editor, id).AsButton().Invoke();
-
-    private static void WaitUntil(Func<bool> condition)
-        => Retry.WhileFalse(condition, timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true);
 
     private static JsonNode ReadSettings(string path) => JsonNode.Parse(File.ReadAllText(path))!;
 

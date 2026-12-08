@@ -7,8 +7,21 @@ using SerilogExplorer.Core;
 namespace SerilogExplorer.Tests;
 
 /// <summary>Tests serialized file operations, displayed state, and command availability.</summary>
-public sealed class MainViewModelTests
+public sealed class MainViewModelTests : IDisposable
 {
+    private readonly string _settingsDirectory = Path.Combine(Path.GetTempPath(), "SerilogExplorer-viewer-" + Guid.NewGuid().ToString("N"));
+    private readonly ViewerSettingsStore _settingsStore;
+
+    /// <summary>Creates isolated real settings for refresh resolution and post-read history transactions.</summary>
+    public MainViewModelTests()
+    {
+        Directory.CreateDirectory(_settingsDirectory);
+        _settingsStore = new(Path.Combine(_settingsDirectory, "settings.json"));
+    }
+
+    /// <summary>Deletes settings owned by this test fixture after viewer commands have completed.</summary>
+    public void Dispose() => Directory.Delete(_settingsDirectory, true);
+
     /// <summary>Verifies: initial state identifies application and does not claim a file is loaded.</summary>
     [Fact]
     public void InitialStateIdentifiesApplicationAndDoesNotClaimAFileIsLoaded()
@@ -282,8 +295,9 @@ public sealed class MainViewModelTests
         Assert.True(viewModel.RefreshCommand.CanExecute(null));
     }
 
-    private static MainViewModel Create(Func<string?> picker, Func<string, CancellationToken, Task<LogSnapshot>> loader)
-        => new(picker, loader, Mock.Of<ILogger>());
+    private MainViewModel Create(Func<string?> picker, Func<string, CancellationToken, Task<LogSnapshot>> loader)
+        => new(_ => picker() is { } path ? new(path, CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])) : null,
+            (request, token) => loader(request.FilePath, token), _settingsStore, Mock.Of<ILogger>());
 
     /// <summary>Verifies: pending refresh keeps previous rows and selection and rejects new open.</summary>
     /// <returns>A task that completes after the scenario assertions and cleanup.</returns>

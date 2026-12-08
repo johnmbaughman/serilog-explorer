@@ -20,18 +20,20 @@ public sealed class WindowSmokeTests
         Exception? failure = null;
         var thread = new Thread(() =>
         {
+            string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SerilogExplorer-smoke-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(directory);
             var app = new App();
             try
             {
                 app.InitializeComponent();
-                var store = new ViewerSettingsStore(System.IO.Path.Combine(AppContext.BaseDirectory, "unused-settings.json"));
+                var store = new ViewerSettingsStore(System.IO.Path.Combine(directory, "settings.json"));
                 Assert.Throws<ArgumentNullException>(() => new MainWindow(null!, store));
 
                 string text = "[2026/12/02 10:00:00 Error] : Example.Source : Example failure" + Environment.NewLine
                     + "System.InvalidOperationException: Details" + Environment.NewLine + "   at Example.Method()" + Environment.NewLine;
                 var snapshot = new LogSnapshot("layout.log", text.Length, text.Length, new LogParser().Parse(text));
-                using var viewModel = new MainViewModel(() => "layout.log",
-                    (_, _) => Task.FromResult(snapshot), Mock.Of<ILogger>());
+                using var viewModel = new MainViewModel(_ => new("layout.log", CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])),
+                    (_, _) => Task.FromResult(snapshot), store, Mock.Of<ILogger>());
                 var window = new MainWindow(viewModel, store);
                 try
                 {
@@ -78,6 +80,7 @@ public sealed class WindowSmokeTests
                     Assert.True(ApplicationCommands.Copy.CanExecute(null, message));
                     Assert.True(Find<TextBox>(window, "SearchText").Focusable);
                     VerifyTemplateEditor(window);
+                    VerifyOpenLogWindow(window, store);
                 }
                 finally
                 {
@@ -91,6 +94,7 @@ public sealed class WindowSmokeTests
             finally
             {
                 app.Shutdown();
+                System.IO.Directory.Delete(directory, true);
             }
         })
         { IsBackground = true };
@@ -154,6 +158,35 @@ public sealed class WindowSmokeTests
             viewModel.CancelCommand.Execute(null);
             editor.Close();
             System.IO.Directory.Delete(directory, true);
+        }
+    }
+
+    private static void VerifyOpenLogWindow(Window owner, ViewerSettingsStore store)
+    {
+        var model = new OpenLogViewModel(store);
+        var dialog = new OpenLogWindow(model, store) { Owner = owner };
+        try
+        {
+            dialog.Show();
+            dialog.Width = dialog.MinWidth;
+            dialog.Height = dialog.MinHeight;
+            dialog.UpdateLayout();
+            Assert.False(Find<Button>(dialog, "ConfirmOpenLog").IsEnabled);
+            model.PathText = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "not-opened.log");
+            dialog.UpdateLayout();
+            Assert.True(Find<Button>(dialog, "ConfirmOpenLog").IsEnabled);
+            foreach (string id in new[] { "OpenLogPath", "OpenLogTemplate", "BrowseLogFile", "ConfirmOpenLog", "CancelOpenLog" })
+            {
+                AssertWithinWindow(dialog, Find<FrameworkElement>(dialog, id));
+            }
+            model.SelectedTemplate = null;
+            dialog.UpdateLayout();
+            Assert.False(Find<Button>(dialog, "ConfirmOpenLog").IsEnabled);
+            Assert.Null(dialog.Request);
+        }
+        finally
+        {
+            dialog.Close();
         }
     }
 

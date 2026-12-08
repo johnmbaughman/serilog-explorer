@@ -28,6 +28,17 @@ public sealed class LogSnapshotLoader
         _openRead = openRead;
     }
 
+    /// <summary>Loads a selected path/definition pair and records whether the choice was explicitly temporary.</summary>
+    /// <param name="request">The immutable file and template selection.</param>
+    /// <param name="cancellationToken">Cancels opening, reading, decoding, and parsing.</param>
+    /// <returns>The snapshot with the exact definition and selection provenance used.</returns>
+    public async Task<LogSnapshot> LoadAsync(LogOpenRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        LogSnapshot snapshot = await LoadAsync(request.FilePath, request.Template, cancellationToken).ConfigureAwait(false);
+        return snapshot with { UsesTemporaryTemplate = request.IsTemporary };
+    }
+
     /// <summary>Reads and parses a snapshot off the caller's UI thread, bounded by the initially captured file length.</summary>
     /// <param name="path">The log path to resolve and open; shared writers may continue writing.</param>
     /// <param name="cancellationToken">A token that cancels opening, reading, or parsing.</param>

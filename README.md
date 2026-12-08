@@ -20,13 +20,28 @@ Tests include an STA-thread WPF smoke check for theme/bindings, minimum layout, 
 
 ## Using the viewer
 
-1. Choose **Open** (Ctrl+O) and select a file using the supported template below.
+1. Choose **Open** (Ctrl+O). In **Open Log**, enter a path or use **Browse…**, choose its required output template, then choose **Open**.
 2. Browse the timestamp, level, and message preview columns. The grid preserves file order and virtualizes rows for files of a few MB.
-3. Select a row to inspect its complete message and exception text, source context, and line range. The **Raw entry** tab shows the original entry. Detail text is read-only and can be selected and copied.
+3. Select a row to inspect its complete message and exception text, source context, optional captured core fields, and line range. The **Raw entry** tab shows the original entry. Detail text is read-only and can be selected and copied.
 4. Inspect the **Warnings** and **Unrecognized text** tabs when the file contains unsupported or malformed content. Empty and wholly unrecognized files have explanatory states.
-5. Choose **Refresh** (F5) to take a new snapshot. Successful loads select the first matching entry. A failed Open or Refresh reports the attempted file and keeps the previous snapshot and selection. Canceling the file picker leaves the displayed state unchanged.
+5. Choose **Refresh** (F5) to take a new snapshot. Successful loads select the first matching entry. A failed Open or Refresh reports the attempted file and keeps the previous snapshot and selection. Canceling Open Log leaves the displayed state unchanged. Canceling Browse returns to the selection dialog without opening or recording a file.
 
 Open and Refresh are disabled while a selection or read is in progress; loads cannot overlap. Closing the window cancels the active read. The entry list and details area can be resized with their divider. Reading is read-only and allows another process to continue writing. There is no automatic refresh or live following yet.
+
+### Open Log, templates, and recent history
+
+The file path and template are one load request. The viewer shows the definition actually used above the grid, with the timestamp representation from the source, including fractional seconds and offsets when present. Both **Serilog default** and **Serilog Explorer** formats are supported, along with saved layouts accepted by the template editor.
+
+- Select a **Recent file** to restore its path and current template association. A deleted association leaves the template unselected; choose another valid definition before opening. Missing files remain in history and produce an ordinary load error without changing the current snapshot.
+- Select a **Recent folder** to use it as Browse's starting directory. Choosing a folder or canceling Browse does not update history.
+- New file choices can start with the current viewer template selected. On a fresh start, Serilog Explorer is preselected only if that named catalog entry exists. An empty catalog stays empty: use **Templates…** inside Open Log to create a definition, then select it. **Reload** rereads the catalog and history; closing the template editor also refreshes the choices.
+- Successful reads, including readable files with no recognized entries, update recent files/folders only after the read succeeds. The latest 20 of each persist beside the catalog and survive restart. Paths are normalized and deduplicated case-insensitively. Failed reads and canceled selections preserve history.
+- **Refresh** resolves the current named definition, using the saved association to follow renames, so edits and renames take effect on the next read. A different recent-file template chosen in another instance does not replace this viewer's still-valid named definition. Deletion requires a new explicit choice through Open. The displayed snapshot keeps its original definition/content until a read succeeds; changing templates in the editor never rereads the log automatically.
+- A wrong template can produce zero parsed entries. Inspect retained raw content and warnings, then reopen with the correct template; the viewer never guesses or switches formats.
+
+A history-save failure shows a separate warning while leaving the successfully loaded log visible. If its association could not be saved, Refresh uses the name actually loaded rather than reverting to older history; after a subsequent rename or deletion, use Open to choose again.
+
+When settings are unreadable, Open Log offers the two clearly labeled **temporary built-in** choices. Neither is automatically selected. Choosing one explicitly keeps saved settings untouched and does not record history. The viewer labels that snapshot as temporary; Refresh requires another explicit Open selection. After repairing settings, use Reload/Open to choose a saved catalog definition. An intentionally empty valid catalog does not use this fallback.
 
 ### Filtering and search
 
@@ -50,7 +65,7 @@ The loader is intended for files of a few MB and uses in-memory byte and text bu
 
 ### FlaUI UI tests
 
-`SerilogExplorer.UiTests` uses FlaUI.UIA3 to launch and inspect the real application. It covers startup and shutdown, configuration errors, native file selection, row selection and detail tabs, refresh, failed reads and recovery, empty/unrecognized files, filter controls and counts, invalid-date recovery, filtering and keyboard scrolling through a few-megabyte virtualized grid, keyboard shortcuts/navigation, divider resizing, minimum window size, and reading the viewer's active diagnostic log. The project builds and copies the application automatically; each test runs a temporary copy so configuration failure tests leave the built application unchanged.
+`SerilogExplorer.UiTests` uses FlaUI.UIA3 to launch and inspect the real application. It covers startup and shutdown, configuration errors, native file selection, row selection and detail tabs, refresh, failed reads and recovery, empty/unrecognized files, filter controls and counts, invalid-date recovery, filtering and keyboard scrolling through a few-megabyte virtualized grid, keyboard shortcuts/navigation, divider resizing, minimum window size, reading the viewer's active diagnostic log, template editing, Open Log/native browsing, selected formats, real process-restart history, edited/deleted associations, and settings/history-save recovery. The project builds and copies the application automatically; each test runs a temporary copy so configuration failure tests leave the built application unchanged.
 
 Run UI tests on an unlocked, interactive Windows desktop. They open windows and briefly bring them to the foreground. Tests run serially within the UI test project and close only the processes they launch. Screenshots can be affected by other windows covering the app, so avoid interacting with the desktop while they run.
 
@@ -83,7 +98,7 @@ Choose **Templates…** in the viewer to manage the catalog:
 
 Canceled drafts never change settings. Save/locking/conflict failures retain the draft and show an error; retry a transient failure, or cancel and reload before reapplying an edit that conflicts with another instance. Successful catalog operations update the list immediately. Catalog edits never reread or alter the currently displayed snapshot.
 
-The current Open/Refresh UI still uses the original Serilog Explorer format. Choosing templates for logs and using recent-file/folder history remain Stage 9 work. No format detection or live monitoring is enabled.
+The same editor is available through **Templates…** inside Open Log. Its saved changes refresh the selection choices on return without rereading the displayed log. No format detection or live monitoring is enabled.
 
 ### Supported template reading
 
@@ -113,7 +128,7 @@ Supported placeholders are case-sensitive:
 
 Header components require nonempty literal separators. Escaped braces (`{{` and `}}`) are literal text. Unknown placeholders, malformed braces, duplicate components other than NewLine, unsupported formats, alignment/destructuring, and multiline headers are rejected before reading or saving. No enrichment packages are loaded.
 
-Optional fields must fit on the first line and have identifiable literal boundaries. As with the original SourceContext separator, delimiter text inside a variable-width field can be ambiguous; the reader uses the earliest boundary that completes the header. Avoid separators that occur in those values. Properties are not reconstructed into typed objects. Optional captured values are available in `LogEntry.RenderedFields`; raw entry text remains available in the viewer. Message includes all trailing literal text, line endings, and exception/continuation text, without guessing an exception boundary. A truncated final entry can still be read without its terminating newline.
+Optional fields must fit on the first line and have identifiable literal boundaries. As with the original SourceContext separator, delimiter text inside a variable-width field can be ambiguous; the reader uses the earliest boundary that completes the header. Avoid separators that occur in those values. Properties are not reconstructed into typed objects. Optional captured values are available in `LogEntry.RenderedFields` and the viewer's Entry details; raw entry text also remains available. Message includes all trailing literal text, line endings, and exception/continuation text, without guessing an exception boundary. A truncated final entry can still be read without its terminating newline.
 
 Both seeded templates are tested using Serilog's actual formatter for all six severities, including multiline messages and exceptions. Timestamp rendering uses the template's exact format; filter bounds additionally accept optional fractions and offsets as described above.
 

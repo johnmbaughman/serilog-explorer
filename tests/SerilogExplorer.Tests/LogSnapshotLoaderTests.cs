@@ -334,7 +334,7 @@ public sealed class LogSnapshotLoaderTests : IDisposable
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loader.LoadAsync("input.log", cancellation.Token));
         Assert.False(opened);
-        await Assert.ThrowsAsync<ArgumentNullException>(() => loader.LoadAsync(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => loader.LoadAsync((string)null!));
         await Assert.ThrowsAsync<ArgumentException>(() => loader.LoadAsync(" "));
     }
 

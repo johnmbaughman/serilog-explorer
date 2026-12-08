@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows;
-using Microsoft.Win32;
 using Serilog;
 using SerilogExplorer.Core;
 
@@ -36,7 +35,7 @@ public partial class App : Application
             }
 
             var loader = new LogSnapshotLoader();
-            var viewModel = new MainViewModel(SelectLogFile, loader.LoadAsync, Log.ForContext<MainViewModel>());
+            var viewModel = new MainViewModel(current => SelectLogFile(settingsStore, current), loader.LoadAsync, settingsStore, Log.ForContext<MainViewModel>());
             MainWindow = new MainWindow(viewModel, settingsStore);
             MainWindow.Closed += (_, _) => viewModel.Dispose();
             MainWindow.Show();
@@ -56,17 +55,10 @@ public partial class App : Application
         }
     }
 
-    private string? SelectLogFile()
+    private LogOpenRequest? SelectLogFile(ViewerSettingsStore store, LogSnapshot? current)
     {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Open log file",
-            Filter = "Log files (*.log;*.txt)|*.log;*.txt|All files (*.*)|*.*",
-            CheckFileExists = true,
-            RestoreDirectory = true,
-            Multiselect = false
-        };
-        return dialog.ShowDialog(MainWindow) == true ? dialog.FileName : null;
+        var dialog = new OpenLogWindow(new OpenLogViewModel(store, current), store) { Owner = MainWindow };
+        return dialog.ShowDialog() == true ? dialog.Request : null;
     }
 
     /// <inheritdoc />

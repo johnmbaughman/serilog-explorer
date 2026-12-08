@@ -10,8 +10,9 @@ namespace SerilogExplorer.Core;
 /// <summary>Owns the displayed snapshot. Construct and execute commands on the UI thread.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
-    private readonly Func<string?> _selectFile;
-    private readonly Func<string, CancellationToken, Task<LogSnapshot>> _loadSnapshot;
+    private readonly Func<LogSnapshot?, LogOpenRequest?> _selectLog;
+    private readonly Func<LogOpenRequest, CancellationToken, Task<LogSnapshot>> _loadSnapshot;
+    private readonly ViewerSettingsStore _settingsStore;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _lifetime = new();
     private bool _disposed;
@@ -19,16 +20,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _changingFilters;
 
     /// <summary>Creates the viewer state and its generated commands; use it on the UI thread.</summary>
-    /// <param name="selectFile">Selects a log path, or returns null when selection is canceled.</param>
-    /// <param name="loadSnapshot">Loads a selected path using the supplied cancellation token.</param>
+    /// <param name="selectLog">Selects a file/template pair using the current snapshot as context, or returns null on cancel.</param>
+    /// <param name="loadSnapshot">Loads the selected immutable request using the supplied cancellation token.</param>
+    /// <param name="settingsStore">Resolves current named definitions and records successful reads transactionally.</param>
     /// <param name="logger">Receives operation summaries and failures without logging individual displayed entries.</param>
-    public MainViewModel(Func<string?> selectFile,
-        Func<string, CancellationToken, Task<LogSnapshot>> loadSnapshot, ILogger logger)
+    public MainViewModel(Func<LogSnapshot?, LogOpenRequest?> selectLog,
+        Func<LogOpenRequest, CancellationToken, Task<LogSnapshot>> loadSnapshot, ViewerSettingsStore settingsStore, ILogger logger)
     {
-        ArgumentNullException.ThrowIfNull(selectFile);
+        ArgumentNullException.ThrowIfNull(selectLog);
+        ArgumentNullException.ThrowIfNull(settingsStore);
         ArgumentNullException.ThrowIfNull(loadSnapshot);
         ArgumentNullException.ThrowIfNull(logger);
-        _selectFile = selectFile;
+        _selectLog = selectLog;
+        _settingsStore = settingsStore;
         _loadSnapshot = loadSnapshot;
         _logger = logger;
         Levels = Enum.GetValues<LogEventLevel>().Select(level => new LogLevelSelection(level)).ToImmutableArray();
@@ -77,7 +81,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Gets the last successfully loaded snapshot, retained when another load fails.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Entries), nameof(Diagnostics), nameof(UnrecognizedText),
-        nameof(CurrentFilePath), nameof(WarningSummary), nameof(TotalEntryCount), nameof(Status), nameof(Description))]
+        nameof(CurrentFilePath), nameof(CurrentTemplateName), nameof(WarningSummary), nameof(TotalEntryCount), nameof(Status), nameof(Description))]
     public partial LogSnapshot? Snapshot { get; private set; }
 
     /// <summary>Gets all parsed entries from the loaded snapshot, before filtering.</summary>
@@ -91,6 +95,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets the loaded file path, or a placeholder when no file is selected.</summary>
     public string CurrentFilePath => Snapshot?.FilePath ?? "No file selected";
+
+    /// <summary>Gets the definition actually used for the displayed snapshot, including temporary selection provenance.</summary>
+    public string CurrentTemplateName => Snapshot is null ? "" : "Template: " + Snapshot.Template.Name
+        + (Snapshot.UsesTemporaryTemplate ? " (temporary built-in)" : "");
+
+    /// <summary>Gets optional captured core header fields as readable rendered text, without reconstructing property types.</summary>
+    public string SelectedEntryFields => SelectedEntry is null ? "" : string.Join(Environment.NewLine,
+        SelectedEntry.RenderedFields.Where(pair => pair.Key != "SourceContext").OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => $"{pair.Key}: {pair.Value}"));
 
     /// <summary>Gets whether the filtered view contains any entries.</summary>
     public bool HasEntries => !VisibleEntries.IsEmpty;
@@ -117,12 +130,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets or sets the entry displayed in the details and raw-entry panes.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedEntryLocation))]
+    [NotifyPropertyChangedFor(nameof(SelectedEntryLocation), nameof(SelectedEntryFields))]
     public partial LogEntry? SelectedEntry { get; set; }
 
     /// <summary>Gets the latest file-operation error while retaining the displayed snapshot.</summary>
     [ObservableProperty]
     public partial string ErrorMessage { get; private set; } = "";
+
+    /// <summary>Gets a history/settings warning for the displayed successful read, without treating the read as a failure.</summary>
+    [ObservableProperty]
+    public partial string HistoryWarning { get; private set; } = "";
 
     /// <summary>Gets whether selection or loading is in progress and conflicting commands are disabled.</summary>
     [ObservableProperty]
@@ -161,71 +178,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         ApplyFilters();
-    }
-
-    private bool CanOpen() => !IsBusy && !_disposed;
-
-    private bool CanRefresh() => CanOpen() && Snapshot is not null;
-
-    private bool CanClearFilters() => !_disposed;
-
-    [RelayCommand(CanExecute = nameof(CanOpen))]
-    private Task OpenAsync() => LoadAsync(selectNewFile: true);
-
-    [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private Task RefreshAsync() => LoadAsync(selectNewFile: false);
-
-    private async Task LoadAsync(bool selectNewFile)
-    {
-        // Commands run on the UI thread. Guard their shared operation as well as
-        // CanExecute, including direct ExecuteAsync calls while a load is pending.
-        if (!CanOpen() || (!selectNewFile && Snapshot is null))
-        {
-            return;
-        }
-
-        IsBusy = true;
-        string? path = null;
-        try
-        {
-            path = selectNewFile ? _selectFile() : Snapshot!.FilePath;
-            if (path is null)
-            {
-                return;
-            }
-
-            ErrorMessage = "";
-            LogSnapshot loaded = await _loadSnapshot(path, _lifetime.Token);
-            if (_disposed)
-            {
-                return;
-            }
-
-            Snapshot = loaded;
-            ApplyFilters(resetSelection: true);
-            _logger.Information("Loaded log snapshot {FilePath}: {EntryCount} entries, {WarningCount} warnings",
-                loaded.FilePath, Entries.Length, Diagnostics.Length);
-        }
-        catch (OperationCanceledException)
-        {
-            if (!_disposed)
-            {
-                ErrorMessage = "Loading was canceled. The displayed snapshot was kept.";
-            }
-        }
-        catch (Exception exception)
-        {
-            if (!_disposed)
-            {
-                ErrorMessage = path is null ? $"Could not select a log file. {exception.Message}"
-                    : $"Could not load '{path}'. {exception.Message}";
-                _logger.Error(exception, "Log file operation failed for {FilePath}", path);
-            }
-        }
-        finally
-        {
-            IsBusy = false;
-        }
     }
 
     private void NotifyCommands()
