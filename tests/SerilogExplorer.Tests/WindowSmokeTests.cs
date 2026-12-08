@@ -24,14 +24,15 @@ public sealed class WindowSmokeTests
             try
             {
                 app.InitializeComponent();
-                Assert.Throws<ArgumentNullException>(() => new MainWindow(null!));
+                var store = new ViewerSettingsStore(System.IO.Path.Combine(AppContext.BaseDirectory, "unused-settings.json"));
+                Assert.Throws<ArgumentNullException>(() => new MainWindow(null!, store));
 
                 string text = "[2026/12/02 10:00:00 Error] : Example.Source : Example failure" + Environment.NewLine
                     + "System.InvalidOperationException: Details" + Environment.NewLine + "   at Example.Method()" + Environment.NewLine;
                 var snapshot = new LogSnapshot("layout.log", text.Length, text.Length, new LogParser().Parse(text));
                 using var viewModel = new MainViewModel(() => "layout.log",
                     (_, _) => Task.FromResult(snapshot), Mock.Of<ILogger>());
-                var window = new MainWindow(viewModel);
+                var window = new MainWindow(viewModel, store);
                 try
                 {
                     window.Show();
@@ -76,6 +77,7 @@ public sealed class WindowSmokeTests
                     Assert.Equal(snapshot.Content.Entries[0].Message, message.SelectedText);
                     Assert.True(ApplicationCommands.Copy.CanExecute(null, message));
                     Assert.True(Find<TextBox>(window, "SearchText").Focusable);
+                    VerifyTemplateEditor(window);
                 }
                 finally
                 {
@@ -99,6 +101,59 @@ public sealed class WindowSmokeTests
         if (failure is not null)
         {
             ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
+
+    private static void VerifyTemplateEditor(Window owner)
+    {
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SerilogExplorer-layout-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(directory);
+        var viewModel = new TemplateEditorViewModel(new ViewerSettingsStore(System.IO.Path.Combine(directory, "settings.json")));
+        var editor = new TemplateEditorWindow(viewModel) { Owner = owner };
+        try
+        {
+            editor.Show();
+            editor.Width = editor.MinWidth;
+            editor.Height = editor.MinHeight;
+            editor.UpdateLayout();
+            Assert.True(Find<TextBox>(editor, "TemplateText").IsReadOnly);
+            viewModel.EditCommand.Execute(null);
+            editor.UpdateLayout();
+            TextBox text = Find<TextBox>(editor, "TemplateText");
+            Assert.False(text.IsReadOnly);
+            Assert.False(Find<ListBox>(editor, "TemplateList").IsEnabled);
+            int levelPosition = text.Text.IndexOf("{Level:u3}", StringComparison.Ordinal);
+            Assert.True(levelPosition >= 0);
+            text.Select(levelPosition, "{Level:u3}".Length);
+            Find<ComboBox>(editor, "TemplateComponents").SelectedIndex = 2;
+            Find<Button>(editor, "InsertComponent").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Contains("{Level}", viewModel.TemplateText);
+            Assert.DoesNotContain("{Level:u3}", viewModel.TemplateText);
+            Assert.Equal(levelPosition + "{Level}".Length, text.SelectionStart);
+            TextBox sample = Find<TextBox>(editor, "TemplateSample");
+            Assert.True(sample.IsReadOnly);
+            Assert.Contains("[Error]", sample.Text);
+            sample.SelectAll();
+            Assert.Equal(viewModel.SampleOutput, sample.SelectedText);
+            Assert.True(ApplicationCommands.Copy.CanExecute(null, sample));
+            editor.UpdateLayout();
+            Assert.True(sample.TransformToAncestor(editor).Transform(new Point()).Y
+                >= text.TransformToAncestor(editor).Transform(new Point(0, text.ActualHeight)).Y);
+            foreach (string id in new[] { "TemplateList", "TemplateName", "TemplateText", "TemplateComponents",
+                "InsertComponent", "TemplateSample", "SaveTemplate", "CancelTemplate", "CloseTemplates" })
+            {
+                AssertWithinWindow(editor, Find<FrameworkElement>(editor, id));
+            }
+            viewModel.TemplateText = "{Unknown}";
+            editor.UpdateLayout();
+            AssertWithinWindow(editor, Find<FrameworkElement>(editor, "TemplateValidation"));
+            Assert.False(Find<Button>(editor, "SaveTemplate").IsEnabled);
+        }
+        finally
+        {
+            viewModel.CancelCommand.Execute(null);
+            editor.Close();
+            System.IO.Directory.Delete(directory, true);
         }
     }
 

@@ -1,0 +1,120 @@
+<Window x:Class="SerilogExplorer.TemplateEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:SerilogExplorer.Core;assembly=SerilogExplorer.Core"
+        Title="Log templates" Width="1100" Height="800" MinWidth="900" MinHeight="680"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource MaterialDesignWindow}">
+    <Window.Resources>
+        <Style x:Key="CodeText" TargetType="TextBox">
+            <Setter Property="FontFamily" Value="Consolas" />
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="Padding" Value="8" />
+        </Style>
+        <Style x:Key="Feedback" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="Log templates" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="Select a template to inspect it. Edit or clone it to start a draft; save or cancel before choosing another."
+                       TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button Content="_Add" Command="{Binding AddCommand}" AutomationProperties.AutomationId="AddTemplate" Margin="0,0,6,6" />
+                    <Button Content="_Edit" Command="{Binding EditCommand}" AutomationProperties.AutomationId="EditTemplate" Margin="0,0,6,6" />
+                    <Button Content="C_lone" Command="{Binding CloneCommand}" AutomationProperties.AutomationId="CloneTemplate" Margin="0,0,6,6" />
+                    <Button Content="_Delete" Command="{Binding DeleteCommand}" AutomationProperties.AutomationId="DeleteTemplate" Margin="0,0,6,6" />
+                    <Button Content="_Reload" Command="{Binding ReloadCommand}" AutomationProperties.AutomationId="ReloadTemplates" Margin="0,0,6,6" />
+                </WrapPanel>
+                <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="Deleting a template clears its recent-file associations. Saved changes apply to future reads; the displayed log stays unchanged." />
+                <ListBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}"
+                         DisplayMemberPath="Name" IsEnabled="{Binding CanChooseTemplate}"
+                         AutomationProperties.AutomationId="TemplateList" AutomationProperties.Name="Saved log templates"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                </ListBox>
+            </DockPanel>
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="90" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="100" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Label Content="_Name" Target="{Binding ElementName=NameInput}" Padding="0" />
+                <TextBox x:Name="NameInput" Grid.Row="1" Text="{Binding NameText, UpdateSourceTrigger=PropertyChanged}"
+                         IsReadOnly="{Binding IsDraftReadOnly}" Margin="0,4,0,10"
+                         AutomationProperties.AutomationId="TemplateName" AutomationProperties.Name="Template name" />
+                <DockPanel Grid.Row="2" Margin="0,0,0,4">
+                    <Button DockPanel.Dock="Right" Content="_Insert component" Click="InsertComponent"
+                            IsEnabled="{Binding HasDraft}" Margin="8,0,0,0"
+                            AutomationProperties.AutomationId="InsertComponent" />
+                    <ComboBox x:Name="ComponentList" ItemsSource="{x:Static core:TemplateComponent.Supported}"
+                              DisplayMemberPath="Token" SelectedIndex="0" IsEnabled="{Binding HasDraft}"
+                              AutomationProperties.AutomationId="TemplateComponents" AutomationProperties.Name="Supported template components">
+                        <ComboBox.ItemContainerStyle>
+                            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Token}" />
+                                <Setter Property="ToolTip" Value="{Binding Description}" />
+                            </Style>
+                        </ComboBox.ItemContainerStyle>
+                    </ComboBox>
+                </DockPanel>
+                <TextBlock Grid.Row="3" Text="{Binding SelectedItem.Description, ElementName=ComponentList}"
+                           TextWrapping="Wrap" Margin="0,2,0,8" />
+                <Label Grid.Row="4" Content="_Output template" Target="{Binding ElementName=TemplateInput}" Padding="0" />
+                <TextBox x:Name="TemplateInput" Grid.Row="5" Text="{Binding TemplateText, UpdateSourceTrigger=PropertyChanged}"
+                         IsReadOnly="{Binding IsDraftReadOnly}" Style="{StaticResource CodeText}" Margin="0,4,0,0"
+                         AutomationProperties.AutomationId="TemplateText" AutomationProperties.Name="Serilog output template" />
+                <TextBlock Grid.Row="6" Text="Sample Output" FontWeight="SemiBold" Margin="0,10,0,4" />
+                <TextBox Grid.Row="7" Text="{Binding SampleOutput, Mode=OneWay}" IsReadOnly="True"
+                         Style="{StaticResource CodeText}" AutomationProperties.AutomationId="TemplateSample"
+                         AutomationProperties.Name="Sample output from the current template" />
+                <StackPanel Grid.Row="8">
+                    <TextBlock Text="{Binding ValidationMessage}" Style="{StaticResource Feedback}" FontWeight="SemiBold"
+                               AutomationProperties.AutomationId="TemplateValidation" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource Feedback}" FontWeight="SemiBold"
+                               AutomationProperties.AutomationId="TemplateError" AutomationProperties.LiveSetting="Assertive" />
+                    <TextBlock Text="Header fields need literal separators. Escape literal braces as {{ and }}. Insert replaces selected text or uses the caret."
+                               TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="_Save draft" Command="{Binding SaveCommand}" AutomationProperties.AutomationId="SaveTemplate" Margin="0,0,8,0" />
+            <Button Content="_Cancel draft" Command="{Binding CancelCommand}" AutomationProperties.AutomationId="CancelTemplate" Margin="0,0,8,0" />
+            <Button Content="Close" IsCancel="True" ToolTip="Close the editor (Esc)" AutomationProperties.AutomationId="CloseTemplates" />
+        </StackPanel>
+    </Grid>
+</Window>

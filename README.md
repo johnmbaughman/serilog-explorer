@@ -66,13 +66,24 @@ dotnet test tests/SerilogExplorer.UiTests -c Release --logger "console;verbosity
 
 Each UI scenario writes its result and best-effort `window.png` and `automation.txt` diagnostics under `tests/SerilogExplorer.UiTests/bin/<configuration>/net10.0-windows/artifacts/ui-tests/<scenario>-<id>/`. Failures also write `failure.txt`. The test output prints the artifact directory and reports capture problems without replacing the original test failure. Generated artifacts are ignored by Git. These checks complement manual visual review; they are not pixel-comparison tests.
 
-## Template catalog and history foundation
+## Template catalog and editor
 
-The [template formats plan](template-formats-plan.md) describes Stages 6–10. Stage 6 initializes `viewer-settings.json` beside the executable with **Serilog default** and **Serilog Explorer** templates and empty file/folder history. Existing files, including intentionally empty catalogs, are preserved. Invalid settings produce a warning while the existing viewer remains usable.
+The template catalog is stored in `viewer-settings.json` beside the executable. A missing file is initialized with **Serilog default** and **Serilog Explorer** templates and empty file/folder history. Existing files, including intentionally empty catalogs, are preserved. Invalid settings produce a warning while the existing viewer remains usable. The [template formats plan](template-formats-plan.md) records implementation and verification status.
 
 The Core settings store supports adding, editing, renaming, deleting, and preparing unsaved template clones. Rename/delete operations maintain history associations; successful-open history can retain the latest 20 files and 20 folders. Each transaction reads current data under an exclusive companion `.lock` handle and saves through an atomic replacement. Stale template edits and failed saves preserve existing data. External programs that ignore the companion lock can still race a replacement; detected changes are rejected.
 
-Stage 7 adds syntax/component/readability validation to settings loads and saves. Unreadable existing definitions produce a settings warning without resetting the file. Invalid edits leave the saved data intact. The current Open/Refresh UI still uses the original Serilog Explorer format; the editor and template/history selection are Stages 8–9. No format detection or live monitoring is enabled.
+Choose **Templates…** in the viewer to manage the catalog:
+
+1. Select a saved template to inspect its name, output text, and **Sample Output**. Choose **Edit** to change it, **Add** for a new draft, or **Clone** for an unsaved copy with the lowest available numeric suffix.
+2. Edit the name and template. **Insert component** inserts the selected supported variant at the caret or replaces selected text; its description explains the format and allowed position. Literal separators and escaped braces can be typed directly.
+3. Sample Output sits directly below the template text and updates using Serilog's real formatter and a fixed event with a multiline message, exception, source context, properties, and trace/span identifiers. It reads no files. Output is read-only and selectable/copyable.
+4. **Save draft** persists a valid, uniquely named definition immediately. Names are trimmed and compared case-insensitively; template text is preserved exactly. Invalid syntax, unreadable layouts, and duplicate names show feedback and disable Save. A syntax-invalid draft clears the sample rather than retaining obsolete output.
+5. **Cancel draft** discards the current draft. Saved definitions remain selectable only when no draft is open. Closing the editor or pressing Esc prompts before discarding changed or new drafts; previously saved changes remain saved.
+6. **Delete** immediately removes the selected saved definition and clears its recent-file associations. **Reload** reads current settings from disk when no draft is open. If settings are unavailable, repair the file or access problem and use Reload; the editor never resets invalid data.
+
+Canceled drafts never change settings. Save/locking/conflict failures retain the draft and show an error; retry a transient failure, or cancel and reload before reapplying an edit that conflicts with another instance. Successful catalog operations update the list immediately. Catalog edits never reread or alter the currently displayed snapshot.
+
+The current Open/Refresh UI still uses the original Serilog Explorer format. Choosing templates for logs and using recent-file/folder history remain Stage 9 work. No format detection or live monitoring is enabled.
 
 ### Supported template reading
 

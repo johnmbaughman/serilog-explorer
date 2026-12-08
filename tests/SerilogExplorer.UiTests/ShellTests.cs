@@ -17,7 +17,7 @@ namespace SerilogExplorer.UiTests;
 /// <summary>Tests real-process WPF workflows through FlaUI on an interactive desktop.</summary>
 /// <param name="output">Receives per-scenario artifact paths and diagnostic messages.</param>
 [Trait("Category", "UI")]
-public sealed class ShellTests(ITestOutputHelper output) : IDisposable
+public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string _applicationDirectory = Path.Combine(
         Path.GetTempPath(), "SerilogExplorer.UiTests", Guid.NewGuid().ToString("N"));

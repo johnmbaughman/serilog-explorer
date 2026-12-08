@@ -44,6 +44,8 @@
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,16">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="_Templates…" Click="ManageTemplates" Margin="0,0,12,0"
+                        AutomationProperties.AutomationId="ManageTemplates" AutomationProperties.Name="Manage log templates" />
                 <Button Content="_Open…" Command="{Binding OpenCommand}" Margin="0,0,12,0"
                         AutomationProperties.AutomationId="OpenLogFile" AutomationProperties.Name="Open log file"
                         ToolTip="Open a log file (Ctrl+O)" />

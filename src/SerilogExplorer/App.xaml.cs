@@ -24,9 +24,10 @@ public partial class App : Application
             Log.ForContext<App>().Information("Application starting. Diagnostic logs: {LogDirectory}", logDirectory);
 
             Exception? settingsError = null;
+            var settingsStore = new ViewerSettingsStore(Path.Combine(AppContext.BaseDirectory, "viewer-settings.json"));
             try
             {
-                new ViewerSettingsStore(Path.Combine(AppContext.BaseDirectory, "viewer-settings.json")).LoadOrCreate();
+                settingsStore.LoadOrCreate();
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -36,7 +37,7 @@ public partial class App : Application
 
             var loader = new LogSnapshotLoader();
             var viewModel = new MainViewModel(SelectLogFile, loader.LoadAsync, Log.ForContext<MainViewModel>());
-            MainWindow = new MainWindow(viewModel);
+            MainWindow = new MainWindow(viewModel, settingsStore);
             MainWindow.Closed += (_, _) => viewModel.Dispose();
             MainWindow.Show();
             if (settingsError is not null)
