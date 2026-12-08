@@ -244,6 +244,10 @@ public sealed class ViewerSettingsStore
                 throw new InvalidDataException("Template names must be trimmed, nonblank and unique; template text is required.");
             }
         }
+        foreach (LogTemplate template in settings.Templates)
+        {
+            CompiledLogTemplate.Compile(template);
+        }
         var paths = new HashSet<string>(_names);
         if (settings.History.Files.Length > 20 || settings.History.Folders.Length > 20)
         {

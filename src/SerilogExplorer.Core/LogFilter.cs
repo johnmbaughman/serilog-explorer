@@ -7,7 +7,7 @@ namespace SerilogExplorer.Core;
 /// <summary>A validated set of exact-level, inclusive-time, and literal-text predicates.</summary>
 public sealed class LogFilter
 {
-    /// <summary>The wall-clock timestamp format accepted by the current filter inputs.</summary>
+    /// <summary>The original wall-clock timestamp format, also used when no rendered representation is supplied.</summary>
     public const string TimestampFormat = "yyyy/MM/dd HH:mm:ss";
     private readonly ImmutableHashSet<LogEventLevel> _levels;
     private readonly DateTime? _start;
@@ -38,13 +38,13 @@ public sealed class LogFilter
         filter = null;
         if (!TryParseBound(startText, out var start))
         {
-            error = $"From must use {TimestampFormat}, or be blank.";
+            error = "From must use yyyy/MM/dd HH:mm:ss or yyyy-MM-dd HH:mm:ss, with optional fraction and offset, or be blank.";
             return false;
         }
 
         if (!TryParseBound(endText, out var end))
         {
-            error = $"To must use {TimestampFormat}, or be blank.";
+            error = "To must use yyyy/MM/dd HH:mm:ss or yyyy-MM-dd HH:mm:ss, with optional fraction and offset, or be blank.";
             return false;
         }
 
@@ -68,6 +68,29 @@ public sealed class LogFilter
             && (!_end.HasValue || entry.Timestamp <= _end.Value)
             && entry.RawText.Contains(_searchText, StringComparison.OrdinalIgnoreCase)).ToImmutableArray();
 
+    private static bool TryParseTimestamp(string text, out DateTime timestamp)
+    {
+        foreach (string date in new[] { "yyyy/MM/dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss" })
+        {
+            for (int precision = 0; precision <= 7; precision++)
+            {
+                string format = date + (precision == 0 ? "" : "." + new string('f', precision));
+                if (DateTime.TryParseExact(text, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out timestamp))
+                {
+                    return true;
+                }
+                if (DateTimeOffset.TryParseExact(text, format + " zzz", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var withOffset))
+                {
+                    timestamp = withOffset.DateTime;
+                    return true;
+                }
+            }
+        }
+        timestamp = default;
+        return false;
+    }
+
     private static bool TryParseBound(string text, out DateTime? timestamp)
     {
         timestamp = null;
@@ -76,8 +99,7 @@ public sealed class LogFilter
             return true;
         }
 
-        if (!DateTime.TryParseExact(text.Trim(), TimestampFormat, CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var parsed))
+        if (!TryParseTimestamp(text.Trim(), out var parsed))
         {
             return false;
         }

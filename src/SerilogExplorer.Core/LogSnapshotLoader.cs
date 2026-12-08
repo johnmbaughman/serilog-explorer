@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace SerilogExplorer.Core;
 
@@ -34,14 +35,23 @@ public sealed class LogSnapshotLoader
     /// <exception cref="LogFileLoadException">Opening, reading, decoding, or parsing failed.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
     public Task<LogSnapshot> LoadAsync(string path, CancellationToken cancellationToken = default)
+        => LoadAsync(path, CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1]), cancellationToken);
+
+    /// <summary>Reads a shared snapshot with an explicitly validated template, without changing any current-view state.</summary>
+    /// <param name="path">The source path to open.</param>
+    /// <param name="template">The validated definition to record and use for this snapshot.</param>
+    /// <param name="cancellationToken">Cancels reading and parsing.</param>
+    /// <returns>The decoded and parsed snapshot with the definition actually used.</returns>
+    public Task<LogSnapshot> LoadAsync(string path, CompiledLogTemplate template, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(template);
         string fullPath = Path.GetFullPath(path);
         // Opening, decoding, and parsing must also stay off the caller's UI thread.
-        return Task.Run(() => ReadAsync(fullPath, cancellationToken), cancellationToken);
+        return Task.Run(() => ReadAsync(fullPath, template, cancellationToken), cancellationToken);
     }
 
-    private async Task<LogSnapshot> ReadAsync(string path, CancellationToken cancellationToken)
+    private async Task<LogSnapshot> ReadAsync(string path, CompiledLogTemplate template, CancellationToken cancellationToken)
     {
         try
         {
@@ -78,7 +88,7 @@ public sealed class LogSnapshotLoader
 
             cancellationToken.ThrowIfCancellationRequested();
             string text = Decode(bytes.AsSpan(0, readLength));
-            LogParseResult parsed = new LogParser().Parse(text, cancellationToken);
+            LogParseResult parsed = new LogParser(template).Parse(text, cancellationToken);
             if (changed)
             {
                 parsed = parsed with
@@ -88,9 +98,9 @@ public sealed class LogSnapshotLoader
                 };
             }
 
-            return new(path, capturedLength, readLength, parsed);
+            return new(path, capturedLength, readLength, parsed) { Template = template.Definition };
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DecoderFallbackException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DecoderFallbackException or RegexMatchTimeoutException)
         {
             throw new LogFileLoadException(path, exception);
         }

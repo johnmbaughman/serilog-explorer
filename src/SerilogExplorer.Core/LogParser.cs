@@ -1,12 +1,25 @@
 using System.Collections.Immutable;
-using System.Globalization;
-using Serilog.Events;
 
 namespace SerilogExplorer.Core;
 
-/// <summary>Parses only the application's configured plain-text Serilog template.</summary>
+/// <summary>Parses validated Serilog layouts while preserving original source content.</summary>
 public sealed class LogParser
 {
+    private readonly CompiledLogTemplate _template;
+
+    /// <summary>Creates a reader for the original Serilog Explorer layout.</summary>
+    public LogParser() : this(CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1]))
+    {
+    }
+
+    /// <summary>Creates a parser for an explicitly validated template.</summary>
+    /// <param name="template">The compiled layout used for every entry in this parse.</param>
+    public LogParser(CompiledLogTemplate template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        _template = template;
+    }
+
     /// <summary>Parses the configured plain-text layout while preserving raw text, continuation lines, and unrecognized content.</summary>
     /// <param name="text">The complete decoded input to parse.</param>
     /// <param name="cancellationToken">A token checked during line scanning.</param>
@@ -19,7 +32,7 @@ public sealed class LogParser
         cancellationToken.ThrowIfCancellationRequested();
         ImmutableArray<LogEntry>.Builder entries = ImmutableArray.CreateBuilder<LogEntry>();
         ImmutableArray<LogDiagnostic>.Builder diagnostics = ImmutableArray.CreateBuilder<LogDiagnostic>();
-        Header? current = null;
+        TemplateHeader? current = null;
         int entryStart = 0;
         int entryStartLine = 0;
         int messageStart = 0;
@@ -38,8 +51,8 @@ public sealed class LogParser
                 lineLength = remaining.Length;
             }
 
-            ReadOnlySpan<char> line = remaining[..lineLength];
-            if (TryReadHeader(line, out var header))
+            string line = remaining[..lineLength].ToString();
+            if (_template.TryReadHeader(line, out var header))
             {
                 if (current is { } previous)
                 {
@@ -56,7 +69,7 @@ public sealed class LogParser
                 entryStartLine = lineNumber;
                 messageStart = position + header.MessageOffset;
             }
-            else if (line.Length > 1 && line[0] == '[' && char.IsAsciiDigit(line[1]))
+            else if (_template.LooksLikeHeader(line))
             {
                 diagnostics.Add(new(LogDiagnosticKind.MalformedHeader,
                     "Header-like line does not match the supported timestamp, level, or separators; text was retained.",
@@ -93,56 +106,15 @@ public sealed class LogParser
 
         return new(text, text[..prefixLength], entries.ToImmutable(), diagnostics.ToImmutable());
 
-        void AddEntry(Header header, int end, int endLine)
+        void AddEntry(TemplateHeader header, int end, int endLine)
         {
-            entries.Add(new(header.Timestamp, header.Level, header.SourceContext,
-                text[messageStart..end], text[entryStart..end], entryStartLine, endLine));
+            entries.Add(new(header.Timestamp, header.Level, header.Fields.GetValueOrDefault("SourceContext", ""),
+                text[messageStart..end], text[entryStart..end], entryStartLine, endLine)
+            {
+                TimestampText = header.TimestampText,
+                TimestampOffset = header.Offset,
+                RenderedFields = header.Fields
+            });
         }
     }
-
-    private static bool TryReadHeader(ReadOnlySpan<char> line, out Header header)
-    {
-        header = default;
-        if (line.Length < 25 || line[0] != '[' || line[20] != ' '
-            || !DateTime.TryParseExact(line.Slice(1, 19), "yyyy/MM/dd HH:mm:ss",
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out var timestamp))
-        {
-            return false;
-        }
-
-        int levelEnd = line[21..].IndexOf("] : ");
-        if (levelEnd < 0)
-        {
-            return false;
-        }
-
-        levelEnd += 21;
-        LogEventLevel? level = line[21..levelEnd] switch
-        {
-            "Verbose" => LogEventLevel.Verbose,
-            "Debug" => LogEventLevel.Debug,
-            "Information" => LogEventLevel.Information,
-            "Warning" => LogEventLevel.Warning,
-            "Error" => LogEventLevel.Error,
-            "Fatal" => LogEventLevel.Fatal,
-            _ => null
-        };
-        if (level is null)
-        {
-            return false;
-        }
-
-        int sourceStart = levelEnd + 4;
-        int sourceLength = line[sourceStart..].IndexOf(" : ");
-        if (sourceLength < 0)
-        {
-            return false;
-        }
-
-        header = new(timestamp, level.Value, line.Slice(sourceStart, sourceLength).ToString(),
-            sourceStart + sourceLength + 3);
-        return true;
-    }
-
-    private readonly record struct Header(DateTime Timestamp, LogEventLevel Level, string SourceContext, int MessageOffset);
 }

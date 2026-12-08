@@ -106,13 +106,13 @@
                     <TextBlock Text="From (yyyy/MM/dd HH:mm:ss)" Margin="0,0,0,4" />
                     <TextBox Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}"
                              AutomationProperties.AutomationId="StartTime" AutomationProperties.Name="From timestamp inclusive"
-                             ToolTip="Inclusive lower bound; leave blank for no lower bound" />
+                             ToolTip="Inclusive wall-clock lower bound; optional fractional seconds and offset. Slash or hyphen dates. Blank means unrestricted." />
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                     <TextBlock Text="To (yyyy/MM/dd HH:mm:ss)" Margin="0,0,0,4" />
                     <TextBox Text="{Binding EndText, UpdateSourceTrigger=PropertyChanged}"
                              AutomationProperties.AutomationId="EndTime" AutomationProperties.Name="To timestamp inclusive"
-                             ToolTip="Inclusive upper bound; leave blank for no upper bound" />
+                             ToolTip="Inclusive exact wall-clock upper bound; optional fractional seconds and offset. Slash or hyphen dates. Blank means unrestricted." />
                 </StackPanel>
             </Grid>
             <TextBlock AutomationProperties.AutomationId="FilterValidationError" Text="{Binding FilterError}"
@@ -132,7 +132,7 @@
                       EnableRowVirtualization="True" EnableColumnVirtualization="True"
                       VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Timestamp" Binding="{Binding Timestamp, StringFormat=yyyy/MM/dd HH:mm:ss}" Width="170" />
+                    <DataGridTextColumn Header="Timestamp" Binding="{Binding TimestampText}" Width="260" />
                     <DataGridTextColumn Header="Level" Binding="{Binding Level}" Width="110" />
                     <DataGridTextColumn Header="Message" Binding="{Binding Message, Converter={StaticResource MessagePreview}}" Width="*">
                         <DataGridTextColumn.ElementStyle>

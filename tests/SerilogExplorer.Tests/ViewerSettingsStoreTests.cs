@@ -48,10 +48,10 @@ public sealed class ViewerSettingsStoreTests : IDisposable
     public void CatalogChangesMaintainHistoryAndPreserveText()
     {
         _store.LoadOrCreate();
-        var added = new LogTemplate("Example", "  {Message} \r\n");
+        var added = new LogTemplate("Example", "  " + ViewerSettings.Defaults.Templates[1].Template + " \r\n");
         _store.AddTemplate(added with { Name = " Example " });
         _store.RecordOpen(Path.Combine(_directory, "missing.log"), "example");
-        LogTemplate changed = added with { Name = "Renamed", Template = "{Timestamp} {Message}" };
+        LogTemplate changed = added with { Name = "Renamed", Template = ViewerSettings.Defaults.Templates[0].Template };
         ViewerSettings updated = _store.UpdateTemplate(added, changed);
         Assert.Equal("Renamed", Assert.Single(updated.History.Files).TemplateName);
         Assert.Contains(changed, new ViewerSettingsStore(_path).LoadOrCreate().Templates);
@@ -64,11 +64,11 @@ public sealed class ViewerSettingsStoreTests : IDisposable
     [Fact]
     public void ClonesUseLowestAvailableSuffixAndRemainUnsaved()
     {
-        _store.AddTemplate(new("Example", "{Message}"));
-        _store.AddTemplate(new("EXAMPLE (1)", "{Level}"));
-        _store.AddTemplate(new("Example (3)", "{Exception}"));
+        _store.AddTemplate(new("Example", ViewerSettings.Defaults.Templates[0].Template));
+        _store.AddTemplate(new("EXAMPLE (1)", ViewerSettings.Defaults.Templates[0].Template));
+        _store.AddTemplate(new("Example (3)", ViewerSettings.Defaults.Templates[1].Template));
         LogTemplate clone = _store.CreateClone("example (3)");
-        Assert.Equal(new LogTemplate("Example (2)", "{Exception}"), clone);
+        Assert.Equal(new LogTemplate("Example (2)", ViewerSettings.Defaults.Templates[1].Template), clone);
         Assert.DoesNotContain(clone, _store.LoadOrCreate().Templates);
         _store.AddTemplate(clone);
         Assert.Equal("Example (4)", _store.CreateClone("Example (2)").Name);
@@ -169,10 +169,10 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         byte[] before = File.ReadAllBytes(_path);
         using (var held = new FileStream(_path + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            Assert.Throws<IOException>(() => _store.AddTemplate(new("New", "{Message}")));
+            Assert.Throws<IOException>(() => _store.AddTemplate(new("New", ViewerSettings.Defaults.Templates[0].Template)));
         }
         Assert.Equal(before, File.ReadAllBytes(_path));
-        Assert.Contains(new LogTemplate("New", "{Message}"), _store.AddTemplate(new("New", "{Message}")).Templates);
+        Assert.Contains(new LogTemplate("New", ViewerSettings.Defaults.Templates[0].Template), _store.AddTemplate(new("New", ViewerSettings.Defaults.Templates[0].Template)).Templates);
     }
 
     /// <summary>Verifies: locked destination preserves file and cleans temporary files.</summary>
@@ -183,11 +183,11 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         byte[] before = File.ReadAllBytes(_path);
         using (var held = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            Assert.Throws<IOException>(() => _store.AddTemplate(new("New", "{Message}")));
+            Assert.Throws<IOException>(() => _store.AddTemplate(new("New", ViewerSettings.Defaults.Templates[0].Template)));
         }
         Assert.Equal(before, File.ReadAllBytes(_path));
         Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
-        _store.AddTemplate(new("New", "{Message}"));
+        _store.AddTemplate(new("New", ViewerSettings.Defaults.Templates[0].Template));
     }
 
     /// <summary>Verifies: failed atomic commit preserves original and releases lock.</summary>
@@ -203,10 +203,10 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         }
         byte[]? before = existing ? File.ReadAllBytes(_path) : null;
         var failing = new ViewerSettingsStore(_path, (_, _, _) => throw new IOException("Simulated commit failure"));
-        Assert.Throws<IOException>(() => failing.AddTemplate(new("New", "{Message}")));
+        Assert.Throws<IOException>(() => failing.AddTemplate(new("New", ViewerSettings.Defaults.Templates[0].Template)));
         Assert.Equal(before, File.Exists(_path) ? File.ReadAllBytes(_path) : null);
         Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
-        _store.AddTemplate(new("New", "{Message}"));
+        _store.AddTemplate(new("New", ViewerSettings.Defaults.Templates[0].Template));
     }
 
     /// <summary>Deletes temporary files created by this fixture.</summary>

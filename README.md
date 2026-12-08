@@ -31,7 +31,7 @@ Open and Refresh are disabled while a selection or read is in progress; loads ca
 ### Filtering and search
 
 - Select exact levels with the six checkboxes. All levels start selected; deselecting all produces zero matches. Selecting Error does not implicitly include Fatal or any other level.
-- Enter optional **From** and **To** bounds using `yyyy/MM/dd HH:mm:ss`, as written in the log. Both bounds are inclusive, with no timezone conversion. Blank bounds are unrestricted; equal bounds match entries at that exact second.
+- Enter optional **From** and **To** bounds using `yyyy/MM/dd HH:mm:ss` or `yyyy-MM-dd HH:mm:ss`. Either accepts one to seven fractional digits (for example `.123`) and an optional signed offset (for example ` +05:30`). Bounds compare the wall-clock time as written, without timezone conversion. Blank bounds are unrestricted; equal bounds match only that exact timestamp. A whole-second upper bound does not include later fractions of that second.
 - Search for a case-insensitive literal substring of the complete raw entry, including its source context, level, timestamp, multiline content, and exception text. Whitespace is literal; regular-expression characters have no special meaning.
 - Active filters combine with AND. Filtering preserves file order and does not change the loaded snapshot, diagnostics, or unrecognized text.
 - The status shows matching / total parsed entries and the total warning count. A zero-match view clears entry details and explains that no entries match; warnings and unrecognized content remain inspectable in their tabs.
@@ -40,7 +40,7 @@ Open and Refresh are disabled while a selection or read is in progress; loads ca
 
 ### Core parsing and snapshot loading
 
-`LogParser.Parse(text)` recognizes the exact configured template and returns immutable entries and diagnostics. Entries include timestamp, level, source context, complete message/continuation text, raw text, and one-based inclusive line ranges. Text before the first valid header is retained as `UnrecognizedText`; malformed header-like lines remain in the content with warnings. Original whitespace and line endings are preserved. Timestamps remain timezone-unspecified, and a valid header-shaped line inside a message starts another entry because this text format is ambiguous.
+`new LogParser().Parse(text)` recognizes the original Serilog Explorer template and returns immutable entries and diagnostics. Pass a `CompiledLogTemplate` to the parser constructor to read another supported layout. Entries include timestamp, level, source context, complete message/continuation text, raw text, and one-based inclusive line ranges. Text before the first valid header is retained as `UnrecognizedText`; malformed header-like lines remain in the content with warnings. Original whitespace and line endings are preserved. Timestamp values retain timezone-unspecified wall-clock time; `TimestampText` retains the exact source representation and `TimestampOffset` retains any explicit offset. A valid header-shaped line inside a message starts another entry because this text format is ambiguous.
 
 `await new LogSnapshotLoader().LoadAsync(path, cancellationToken)` opens, reads, decodes, and parses away from the caller's UI thread. It opens read-only with read/write/delete sharing and reads at most the byte length captured when the file is opened. It recognizes UTF-8, UTF-16, and UTF-32 BOMs, defaulting to UTF-8 without a BOM. Invalid or incomplete encoded characters fail explicitly through `LogFileLoadException`, which includes the file path and original exception. Cancellation remains an `OperationCanceledException`. Decoded text excludes the BOM; snapshot byte counts include it.
 
@@ -72,7 +72,39 @@ The [template formats plan](template-formats-plan.md) describes Stages 6–10. S
 
 The Core settings store supports adding, editing, renaming, deleting, and preparing unsaved template clones. Rename/delete operations maintain history associations; successful-open history can retain the latest 20 files and 20 folders. Each transaction reads current data under an exclusive companion `.lock` handle and saves through an atomic replacement. Stale template edits and failed saves preserve existing data. External programs that ignore the companion lock can still race a replacement; detected changes are rejected.
 
-This stage provides storage operations and document validation. The current Open/Refresh workflow still uses the original configured format; template syntax validation, the editor with sample output, and history/template selection will be connected in Stages 7–9. No format detection or live monitoring is enabled.
+Stage 7 adds syntax/component/readability validation to settings loads and saves. Unreadable existing definitions produce a settings warning without resetting the file. Invalid edits leave the saved data intact. The current Open/Refresh UI still uses the original Serilog Explorer format; the editor and template/history selection are Stages 8–9. No format detection or live monitoring is enabled.
+
+### Supported template reading
+
+Compile a definition once, then pass it to the parser or snapshot loader:
+
+```csharp
+LogTemplate definition = ViewerSettings.Defaults.Templates[0]; // Serilog default
+CompiledLogTemplate reader = CompiledLogTemplate.Compile(definition);
+LogParseResult parsed = new LogParser(reader).Parse(text);
+LogSnapshot snapshot = await new LogSnapshotLoader().LoadAsync(path, reader, cancellationToken);
+```
+
+Each loaded snapshot records the exact definition actually used. Wrong template selections retain unrecognized raw content and warnings; the reader never guesses another format. The existing loader overload continues to use the Serilog Explorer layout.
+
+Supported placeholders are case-sensitive:
+
+| Component | Supported forms and position |
+| --- | --- |
+| Timestamp | `{Timestamp:yyyy/MM/dd HH:mm:ss}` or `{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz}`; first header component, after optional literal prefix. |
+| Level | `{Level}` (full names) or `{Level:u3}` (`VRB`, `DBG`, `INF`, `WRN`, `ERR`, `FTL`), before Message. |
+| Message | Exactly `{Message:lj}`, once, after Timestamp and Level on the first line. |
+| SourceContext | `{SourceContext}`, optionally before Message. |
+| Properties | `{Properties}` or `{Properties:j}`, optionally before Message; captured as rendered text. |
+| TraceId / SpanId | `{TraceId}` / `{SpanId}`, optionally before Message; empty or 32/16 lowercase hexadecimal characters. |
+| NewLine | `{NewLine}`, after Message; literal line endings are also supported. At least one entry line ending is required. |
+| Exception | `{Exception}`, at most once, after Message and a NewLine. |
+
+Header components require nonempty literal separators. Escaped braces (`{{` and `}}`) are literal text. Unknown placeholders, malformed braces, duplicate components other than NewLine, unsupported formats, alignment/destructuring, and multiline headers are rejected before reading or saving. No enrichment packages are loaded.
+
+Optional fields must fit on the first line and have identifiable literal boundaries. As with the original SourceContext separator, delimiter text inside a variable-width field can be ambiguous; the reader uses the earliest boundary that completes the header. Avoid separators that occur in those values. Properties are not reconstructed into typed objects. Optional captured values are available in `LogEntry.RenderedFields`; raw entry text remains available in the viewer. Message includes all trailing literal text, line endings, and exception/continuation text, without guessing an exception boundary. A truncated final entry can still be read without its terminating newline.
+
+Both seeded templates are tested using Serilog's actual formatter for all six severities, including multiline messages and exceptions. Timestamp rendering uses the template's exact format; filter bounds additionally accept optional fractions and offsets as described above.
 
 ## Application logs
 

@@ -115,11 +115,12 @@ public sealed class LogFilterTests
     /// <param name="message">The expected validation-message fragment.</param>
     [Theory]
     [InlineData("not a date", "", "From")]
+    [InlineData("2026/12/02 10:00:00.", "", "From")]
+    [InlineData("2026/12/02 10:00:00.12345678", "", "From")]
+    [InlineData("2026/12/02 10:00:00.123 +15:00", "", "From")]
     [InlineData("2026/02/29 10:00:00", "", "From")]
     [InlineData("2026/12/02 25:00:00", "", "From")]
-    [InlineData("2026-12-02 10:00:00", "", "From")]
     [InlineData("2026/12/02 10:00:00Z", "", "From")]
-    [InlineData("2026/12/02 10:00:00.100", "", "From")]
     [InlineData("", "invalid", "To")]
     [InlineData("2026/12/02 10:00:03", "2026/12/02 10:00:02", "earlier than or equal")]
     public void InvalidBoundsCannotProduceAnApplicableFilter(string start, string end, string message)

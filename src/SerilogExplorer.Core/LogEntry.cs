@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Globalization;
 using Serilog.Events;
 
 namespace SerilogExplorer.Core;
@@ -17,4 +19,14 @@ public sealed record LogEntry(
     string Message,
     string RawText,
     int StartLine,
-    int EndLine);
+    int EndLine)
+{
+    /// <summary>Gets the exact timestamp representation rendered in the source header.</summary>
+    public string TimestampText { get; init; } = Timestamp.ToString(LogFilter.TimestampFormat, CultureInfo.InvariantCulture);
+
+    /// <summary>Gets the explicitly rendered UTC offset, or null when the layout has no offset.</summary>
+    public TimeSpan? TimestampOffset { get; init; }
+
+    /// <summary>Gets optional core header values as rendered text, without reconstructing property types.</summary>
+    public ImmutableDictionary<string, string> RenderedFields { get; init; } = ImmutableDictionary<string, string>.Empty;
+}
