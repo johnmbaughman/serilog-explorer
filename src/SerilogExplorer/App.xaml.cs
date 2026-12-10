@@ -22,6 +22,13 @@ public partial class App : Application
                 Path.Combine(AppContext.BaseDirectory, "appsettings.json"), logDirectory);
             Log.ForContext<App>().Information("Application starting. Diagnostic logs: {LogDirectory}", logDirectory);
 
+            ReadingSettingsResult reading = ReadingSettings.Load(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
+            foreach (string warning in reading.Warnings)
+            {
+                Log.ForContext<App>().Warning("{ReadingWarning}", warning);
+            }
+            ReadingPresentation.Apply(Resources, reading.Settings.Resolve(dark: false));
+
             Exception? settingsError = null;
             var settingsStore = new ViewerSettingsStore(Path.Combine(AppContext.BaseDirectory, "viewer-settings.json"));
             try

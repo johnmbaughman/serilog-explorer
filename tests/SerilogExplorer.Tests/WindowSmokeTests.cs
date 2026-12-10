@@ -27,6 +27,7 @@ public sealed partial class WindowSmokeTests
             try
             {
                 app.InitializeComponent();
+                ReadingPresentation.Apply(app.Resources, ReadingSettings.Default.Resolve(dark: false));
                 var store = new ViewerSettingsStore(System.IO.Path.Combine(directory, "settings.json"));
                 Assert.Throws<ArgumentNullException>(() => new MainWindow(null!, store));
 
@@ -86,6 +87,14 @@ public sealed partial class WindowSmokeTests
                     DataGrid grid = Find<DataGrid>(window, "EntriesGrid");
                     Assert.Equal(3, grid.Columns.Count);
                     Assert.All(grid.Columns, column => Assert.True(column.ActualWidth > 0, $"{column.Header} column has no width"));
+                    TextBlock severity = Assert.Single(Descendants(grid).OfType<TextBlock>(), block => block.Text == "Error");
+                    Assert.Equal(FontWeights.Bold, severity.FontWeight);
+                    Assert.Equal((Color)ColorConverter.ConvertFromString("#B91C1C"), Assert.IsType<SolidColorBrush>(severity.Foreground).Color);
+                    Assert.True(Assert.IsType<SolidColorBrush>(severity.Foreground).IsFrozen);
+                    ReadingPresentation.Apply(app.Resources, ReadingSettings.Default.Resolve(dark: true));
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                    Assert.Equal((Color)ColorConverter.ConvertFromString("#F87171"), Assert.IsType<SolidColorBrush>(severity.Foreground).Color);
+                    ReadingPresentation.Apply(app.Resources, ReadingSettings.Default.Resolve(dark: false));
                     viewModel.SelectedTab!.CycleSort(LogSortColumn.Timestamp);
                     window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                     Assert.Equal(System.ComponentModel.ListSortDirection.Ascending, grid.Columns[0].SortDirection);

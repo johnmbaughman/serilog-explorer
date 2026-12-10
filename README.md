@@ -169,6 +169,23 @@ Optional fields must fit on the first line and have identifiable literal boundar
 
 Both seeded templates are tested using Serilog's actual formatter for all six severities, including multiline messages and exceptions. Timestamp rendering uses the template's exact format; filter bounds additionally accept optional fractions and offsets as described above.
 
+## Reading colors
+
+The Level column uses bold text and the approved severity colors. Defaults are hard-coded. To override them, edit `appsettings.json` beside the executable and restart:
+
+```json
+"Reading": {
+  "colorScheme": "My scheme",
+  "schemes": [
+    { "name": "My scheme", "warning": "#854D0E", "fatal": "#7E22CE" }
+  ]
+}
+```
+
+Merge this section into the existing root object, retaining `Serilog`. Names and color roles are case-insensitive. Colors accept `#RGB` or `#RRGGBB`. Supported roles are `verbose`, `debug`, `information`, `warning`, `error`, `fatal`, `exception`, `applicationFrame`, `frameworkFrame`, and `sourceLocation`. Omitted roles keep built-in defaults; a selected scheme overrides both palette variants. The application currently uses Light appearance; appearance modes are queued separately.
+
+Unknown roles and invalid colors are ignored with diagnostic log warnings. Missing or ambiguous selected schemes use defaults. The application does not rewrite configuration or watch it for changes. This reading fallback does not change the existing startup requirement for valid logging configuration. There is no color settings dialog.
+
 ## Application logs
 
 Diagnostic files are written to `%LOCALAPPDATA%\SerilogExplorer\logs\SerilogExplorer-yyyyMMdd.log`, independently of the working directory. The application loads `appsettings.json` from its executable directory. That configuration is copied on build and publish; its file-sink `path` must be a file name, which startup resolves into the user log directory.

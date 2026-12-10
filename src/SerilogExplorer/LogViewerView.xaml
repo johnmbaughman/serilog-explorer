@@ -2,9 +2,33 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:SerilogExplorer"
+             xmlns:serilog="clr-namespace:Serilog.Events;assembly=Serilog"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes">
     <UserControl.Resources>
         <local:MessagePreviewConverter x:Key="MessagePreview" />
+        <Style x:Key="LevelText" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Level}" Value="{x:Static serilog:LogEventLevel.Verbose}">
+                    <Setter Property="Foreground" Value="{DynamicResource ReadingVerboseBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="{x:Static serilog:LogEventLevel.Debug}">
+                    <Setter Property="Foreground" Value="{DynamicResource ReadingDebugBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="{x:Static serilog:LogEventLevel.Information}">
+                    <Setter Property="Foreground" Value="{DynamicResource ReadingInformationBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="{x:Static serilog:LogEventLevel.Warning}">
+                    <Setter Property="Foreground" Value="{DynamicResource ReadingWarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="{x:Static serilog:LogEventLevel.Error}">
+                    <Setter Property="Foreground" Value="{DynamicResource ReadingErrorBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="{x:Static serilog:LogEventLevel.Fatal}">
+                    <Setter Property="Foreground" Value="{DynamicResource ReadingFatalBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="DetailText" TargetType="TextBox">
             <Setter Property="IsReadOnly" Value="True" />
             <Setter Property="AcceptsReturn" Value="True" />
@@ -150,7 +174,8 @@
                       VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Timestamp" SortMemberPath="Timestamp" Binding="{Binding TimestampText}" Width="260" />
-                    <DataGridTextColumn Header="Level" SortMemberPath="Level" Binding="{Binding Level}" Width="110" />
+                    <DataGridTextColumn Header="Level" SortMemberPath="Level" Binding="{Binding Level}" Width="110"
+                                        ElementStyle="{StaticResource LevelText}" />
                     <DataGridTextColumn Header="Message" SortMemberPath="Message" Binding="{Binding Message, Converter={StaticResource MessagePreview}}" Width="*">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
