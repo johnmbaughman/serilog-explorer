@@ -77,7 +77,8 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
     /// <summary>Gets the last successfully loaded snapshot, retained when another load fails.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Entries), nameof(Diagnostics), nameof(UnrecognizedText),
-        nameof(CurrentFilePath), nameof(CurrentTemplateName), nameof(TabToolTip), nameof(WarningSummary), nameof(TotalEntryCount), nameof(Status), nameof(Description))]
+        nameof(CurrentFilePath), nameof(CurrentTemplateName), nameof(TabToolTip), nameof(WarningSummary), nameof(TotalEntryCount), nameof(Status), nameof(Description),
+        nameof(EarliestLogTimestamp), nameof(LatestLogTimestamp))]
     public partial LogSnapshot? Snapshot { get; private set; }
 
     /// <summary>Gets the full file path and actual loaded template for the tab's tooltip.</summary>

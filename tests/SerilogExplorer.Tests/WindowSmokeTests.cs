@@ -12,7 +12,7 @@ using SerilogExplorer.Core;
 namespace SerilogExplorer.Tests;
 
 /// <summary>Tests WPF theme initialization, bindings, and minimum-size layout.</summary>
-public sealed class WindowSmokeTests
+public sealed partial class WindowSmokeTests
 {
     /// <summary>Verifies: window supports theme bindings minimum layout and copyable details.</summary>
     [Fact]
@@ -65,7 +65,7 @@ public sealed class WindowSmokeTests
                     Assert.Equal(600, window.ActualHeight);
 
                     foreach (string? id in new[] { "OpenLogFile", "RefreshLogFile", "ClearFilters", "SearchText",
-                        "StartTime", "EndTime", "EntriesGrid", "EntryMessage", "ViewerStatus" })
+                        "StartTime", "EndTime", "OpenFromTimestampPicker", "OpenToTimestampPicker", "EntriesGrid", "EntryMessage", "ViewerStatus" })
                     {
                         AssertWithinWindow(window, Find<FrameworkElement>(window, id));
                     }
@@ -93,7 +93,9 @@ public sealed class WindowSmokeTests
                     window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                     Assert.All(grid.Columns, column => Assert.Null(column.SortDirection));
                     viewModel.SelectedTab.AutoRefreshEnabled = false;
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                     SaveMinimumLayout(window);
+                    VerifyTimestampPicker(window, viewModel.SelectedTab);
                     VerifyTemplateEditor(window);
                     VerifyOpenLogWindow(window, store);
                 }
@@ -243,4 +245,5 @@ public sealed class WindowSmokeTests
         using System.IO.FileStream file = System.IO.File.Create(System.IO.Path.Combine(directory, "minimum-tabs.png"));
         encoder.Save(file);
     }
+
 }

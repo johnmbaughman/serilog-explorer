@@ -36,15 +36,15 @@ public sealed class LogFilter
         ArgumentNullException.ThrowIfNull(levels);
         ArgumentNullException.ThrowIfNull(searchText);
         filter = null;
-        if (!TryParseBound(startText, out var start))
+        if (!TryParseBound(startText, false, out var start))
         {
-            error = "From must use yyyy/MM/dd HH:mm:ss or yyyy-MM-dd HH:mm:ss, with optional fraction and offset, or be blank.";
+            error = "From must use yyyy/MM/dd HH:mm or yyyy-MM-dd HH:mm, optionally with seconds, fraction and offset, or be blank.";
             return false;
         }
 
-        if (!TryParseBound(endText, out var end))
+        if (!TryParseBound(endText, true, out var end))
         {
-            error = "To must use yyyy/MM/dd HH:mm:ss or yyyy-MM-dd HH:mm:ss, with optional fraction and offset, or be blank.";
+            error = "To must use yyyy/MM/dd HH:mm or yyyy-MM-dd HH:mm, optionally with seconds, fraction and offset, or be blank.";
             return false;
         }
 
@@ -91,7 +91,12 @@ public sealed class LogFilter
         return false;
     }
 
-    private static bool TryParseBound(string text, out DateTime? timestamp)
+    /// <summary>Parses an optional bound; minute-only upper bounds include the entire selected minute.</summary>
+    /// <param name="text">The invariant wall-clock bound, or blank.</param>
+    /// <param name="isUpperBound">Whether a minute-only value includes the end of that minute.</param>
+    /// <param name="timestamp">The inclusive parsed value, or null for an unrestricted bound.</param>
+    /// <returns>Whether the supplied bound is valid.</returns>
+    internal static bool TryParseBound(string text, bool isUpperBound, out DateTime? timestamp)
     {
         timestamp = null;
         if (string.IsNullOrWhiteSpace(text))
@@ -99,7 +104,14 @@ public sealed class LogFilter
             return true;
         }
 
-        if (!TryParseTimestamp(text.Trim(), out var parsed))
+        string trimmed = text.Trim();
+        if (DateTime.TryParseExact(trimmed, ["yyyy/MM/dd HH:mm", "yyyy-MM-dd HH:mm"],
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out var minute))
+        {
+            timestamp = isUpperBound ? minute.AddTicks(TimeSpan.TicksPerMinute - 1) : minute;
+            return true;
+        }
+        if (!TryParseTimestamp(trimmed, out var parsed))
         {
             return false;
         }

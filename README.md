@@ -12,7 +12,7 @@ The multiple-file tab milestone passed acceptance on 2026-12-09: 242 Core/WPF te
 
 Per-tab automatic refresh and Follow newest passed acceptance on 2026-12-09: 260 Core/WPF tests and 33 desktop scenarios (293 distinct tests), with a Release build reporting zero warnings/errors. The [automatic-refresh plan](auto-refresh-plan.md) records the TailBlazer assessment, evidence, limits, and next planned filter/date-picker/sorting work.
 
-The filter/watch pause-reset and column-ordering stage passed 272 Core/WPF tests and 34 desktop scenarios (306 distinct tests). Calendar presentation and range choices remain pending; see the [filter and ordering plan](filter-ordering-plan.md).
+The filter/watch pause-reset and column-ordering stage passed 272 Core/WPF tests and 34 desktop scenarios (306 distinct tests). The calendar-icon popup adds hour/minute bounds and log-range guidance; see the [filter and ordering plan](filter-ordering-plan.md) for its verification and the queued reading/theme/template work.
 
 ## Build, run, and test
 
@@ -81,9 +81,11 @@ When settings are unreadable, Open Log offers the two clearly labeled **temporar
 ### Filtering and search
 
 - Select exact levels with the six checkboxes. All levels start selected; deselecting all produces zero matches. Selecting Error does not implicitly include Fatal or any other level.
-- Enter optional **From** and **To** bounds using `yyyy/MM/dd HH:mm:ss` or `yyyy-MM-dd HH:mm:ss`. Either accepts one to seven fractional digits (for example `.123`) and an optional signed offset (for example ` +05:30`). Bounds compare the wall-clock time as written, without timezone conversion. Blank bounds are unrestricted; equal bounds match only that exact timestamp. A whole-second upper bound does not include later fractions of that second.
+- Use the subtle **calendar icon at the right of From/To** to open a calendar with hour (00–23) and minute (00–59) choices. From starts at the chosen minute; To includes that entire minute, including fractional seconds. Blank bounds stay unrestricted until **Apply**. **Cancel**, Escape, or clicking outside leaves the current bound unchanged; **Clear** removes that bound.
+- A blank or invalid bound's popup starts from the earliest From/latest To timestamp recognized in the complete loaded log, even when entries are out of chronological order or filtered. The displayed log range is guidance; outside dates are allowed. If the selected template recognizes no timestamps, the popup explains that and uses today's date only as an unapplied draft starting point. Opening or editing a draft does not pause watching; applying a changed bound does.
+- You can type minute bounds as `yyyy/MM/dd HH:mm` or `yyyy-MM-dd HH:mm`. Existing typed bounds with seconds still accept one to seven fractional digits (for example `.123`) and an optional signed offset (for example ` +05:30`). Those second-level bounds remain exact: a whole-second To does not include later fractions. Bounds compare wall-clock values as written, without timezone conversion. Applying the popup replaces any existing exact bound with the chosen minute-level value.
 - Search for a case-insensitive literal substring of the complete raw entry, including its source context, level, timestamp, multiline content, and exception text. Whitespace is literal; regular-expression characters have no special meaning.
-- Active filters combine with AND. Filtering preserves file order and does not change the loaded snapshot, diagnostics, or unrecognized text.
+- Active filters combine with AND. Filtering retains the chosen column ordering (source-file order by default) and does not change the loaded snapshot, diagnostics, or unrecognized text.
 - The status shows matching / total parsed entries and the total warning count. A zero-match view clears entry details and explains that no entries match; warnings and unrecognized content remain inspectable in their tabs.
 - Invalid dates or a reversed range show a validation message and keep the last valid filters applied. Correct the inputs or use **Clear filters** to recover. If a new snapshot loads while the inputs are invalid, the last valid filters apply to the new data.
 - **Clear filters** restores all levels, removes both bounds and the search text, and clears filter validation. Filters remain active across Refresh and tab switches; new tabs start with default filters. Selection is preserved while its entry remains visible; otherwise the first matching entry is selected, or details are cleared if nothing matches.

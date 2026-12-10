@@ -34,6 +34,7 @@ public partial class LogViewerView : UserControl, IDisposable
             return;
         }
         _disposed = true;
+        TimestampPickerPopup.IsOpen = false;
         _timer.Stop();
         _timer.Tick -= CheckForUpdates;
         _viewModel.PropertyChanging -= CaptureViewport;
