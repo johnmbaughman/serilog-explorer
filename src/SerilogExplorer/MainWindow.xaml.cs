@@ -1,26 +1,109 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Data;
 using SerilogExplorer.Core;
 
 namespace SerilogExplorer;
 
-/// <summary>Displays the log grid, filters, details, and diagnostics for a single-file viewer.</summary>
+/// <summary>Hosts independent file views and the shared template editor in one workspace.</summary>
 public partial class MainWindow : Window
 {
     private readonly ViewerSettingsStore _settingsStore;
+    private readonly MainViewModel _viewModel;
+    private readonly Dictionary<LogViewModel, TabItem> _views = [];
+    private bool _synchronizingTabs;
 
-    /// <summary>Initializes the themed viewer and binds it to the supplied state.</summary>
-    /// <param name="viewModel">The non-null single-file view model used as the window's data context.</param>
-    /// <param name="settingsStore">The catalog transaction owner shared with startup initialization.</param>
-    public MainWindow(LogViewModel viewModel, ViewerSettingsStore settingsStore)
+    /// <summary>Initializes the themed workspace and observes its tab ownership.</summary>
+    /// <param name="viewModel">The window's file-tab and command owner.</param>
+    /// <param name="settingsStore">The shared catalog transaction owner.</param>
+    public MainWindow(MainViewModel viewModel, ViewerSettingsStore settingsStore)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(settingsStore);
         InitializeComponent();
-        DataContext = viewModel;
-        ViewerHost.Content = new LogViewerView(viewModel);
+        _viewModel = viewModel;
         _settingsStore = settingsStore;
+        DataContext = viewModel;
+        ((INotifyCollectionChanged)viewModel.Tabs).CollectionChanged += TabsChanged;
+        viewModel.PropertyChanged += WorkspaceChanged;
+        SynchronizeTabs();
+    }
+
+    private void TabsChanged(object? sender, NotifyCollectionChangedEventArgs e) => SynchronizeTabs();
+
+    private void SynchronizeTabs()
+    {
+        _synchronizingTabs = true;
+        try
+        {
+            foreach (LogViewModel removed in _views.Keys.Where(tab => !_viewModel.Tabs.Contains(tab)).ToArray())
+            {
+                TabItem item = _views[removed];
+                FileTabs.Items.Remove(item);
+                item.Content = null;
+                _views.Remove(removed);
+            }
+            foreach (LogViewModel tab in _viewModel.Tabs.Where(tab => !_views.ContainsKey(tab)))
+            {
+                var item = new TabItem
+                {
+                    DataContext = tab,
+                    Header = tab,
+                    HeaderTemplate = (DataTemplate)FindResource("FileTabHeader"),
+                    Content = new LogViewerView(tab)
+                };
+                item.SetBinding(ToolTipProperty, new Binding(nameof(LogViewModel.TabToolTip)));
+                item.SetBinding(AutomationProperties.NameProperty, new Binding(nameof(LogViewModel.TabTitle)));
+                AutomationProperties.SetAutomationId(item, "FileTab");
+                _views.Add(tab, item);
+                FileTabs.Items.Add(item);
+            }
+            FileTabs.SelectedItem = _viewModel.SelectedTab is { } selected && _views.TryGetValue(selected, out TabItem? view)
+                ? view : null;
+        }
+        finally
+        {
+            _synchronizingTabs = false;
+        }
+    }
+
+    private void WorkspaceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.SelectedTab))
+        {
+            SynchronizeTabs();
+        }
+    }
+
+    private void SelectFileTab(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_synchronizingTabs && e.OriginalSource == FileTabs)
+        {
+            _viewModel.SelectedTab = (FileTabs.SelectedItem as TabItem)?.DataContext as LogViewModel;
+        }
+    }
+
+    private void CloseFileTab(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: LogViewModel tab })
+        {
+            _viewModel.CloseTab(tab);
+            e.Handled = true;
+        }
     }
 
     private void ManageTemplates(object sender, RoutedEventArgs e)
         => new TemplateEditorWindow(new TemplateEditorViewModel(_settingsStore)) { Owner = this }.ShowDialog();
+
+    /// <inheritdoc />
+    protected override void OnClosed(EventArgs e)
+    {
+        ((INotifyCollectionChanged)_viewModel.Tabs).CollectionChanged -= TabsChanged;
+        _viewModel.PropertyChanged -= WorkspaceChanged;
+        _viewModel.Dispose();
+        base.OnClosed(e);
+    }
 }

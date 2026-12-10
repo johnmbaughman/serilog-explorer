@@ -32,8 +32,8 @@ public sealed class WindowSmokeTests
                 string text = "[2026/12/02 10:00:00 Error] : Example.Source : Example failure" + Environment.NewLine
                     + "System.InvalidOperationException: Details" + Environment.NewLine + "   at Example.Method()" + Environment.NewLine;
                 var snapshot = new LogSnapshot("layout.log", text.Length, text.Length, new LogParser().Parse(text));
-                using var viewModel = new LogViewModel(_ => new("layout.log", CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])),
-                    (_, _) => Task.FromResult(snapshot), store, Mock.Of<ILogger>());
+                using var viewModel = new MainViewModel(_ => new("layout.log", CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])),
+                    _ => DuplicateFileChoice.Cancel, (_, _) => Task.FromResult(snapshot), store, Mock.Of<ILogger>());
                 var window = new MainWindow(viewModel, store);
                 try
                 {
@@ -43,6 +43,7 @@ public sealed class WindowSmokeTests
                     Assert.NotNull(window.Style);
                     Assert.NotNull(window.FindResource("MaterialDesignWindow"));
                     viewModel.OpenCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.DataBind);
                     window.UpdateLayout();
 
                     TabItem rawTab = Find<TabItem>(window, "RawEntryTab");
@@ -191,7 +192,7 @@ public sealed class WindowSmokeTests
     }
 
     private static T Find<T>(DependencyObject root, string id) where T : FrameworkElement
-        => Assert.Single(Descendants(root).OfType<T>(), element => AutomationProperties.GetAutomationId(element) == id);
+        => Assert.Single(Descendants(root).OfType<T>(), element => element.IsVisible && AutomationProperties.GetAutomationId(element) == id);
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
@@ -209,7 +210,8 @@ public sealed class WindowSmokeTests
     private static void AssertWithinWindow(Window window, FrameworkElement element)
     {
         Assert.True(element.IsVisible);
-        Assert.True(element.ActualWidth > 0 && element.ActualHeight > 0);
+        Assert.True(element.ActualWidth > 0 && element.ActualHeight > 0,
+            $"{AutomationProperties.GetAutomationId(element)} has size {element.ActualWidth} × {element.ActualHeight}");
         Rect bounds = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
         Assert.True(bounds.Left >= 0 && bounds.Top >= 0 && bounds.Right <= window.ActualWidth
             && bounds.Bottom <= window.ActualHeight, $"{AutomationProperties.GetAutomationId(element)} is outside the minimum window bounds: {bounds}");

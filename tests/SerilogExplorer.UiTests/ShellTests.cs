@@ -104,7 +104,7 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
             OpenFile(application, automation, window, invalid);
             WaitForError(window);
             Assert.Equal(path, FindElement(window, "CurrentFilePath").Name);
-            Assert.Contains("invalid.log", FindElement(window, "LoadError").Name);
+            Assert.Contains("invalid.log", FindElement(window, "OpenError").Name);
 
             File.WriteAllText(path, Entry("Recovered after failure"));
             FindElement(window, "RefreshLogFile").AsButton().Invoke();
@@ -373,7 +373,8 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
             timeout: TimeSpan.FromSeconds(15), throwOnTimeout: true);
 
     private static void WaitForError(Window window)
-        => Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId("LoadError")),
+        => Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId("LoadError"))
+            ?? window.FindFirstDescendant(cf => cf.ByAutomationId("OpenError")),
             timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true);
 
     private void RunScenario(string scenario, bool malformedConfiguration,

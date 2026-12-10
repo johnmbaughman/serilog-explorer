@@ -6,44 +6,46 @@ namespace SerilogExplorer.Core;
 public sealed partial class LogViewModel
 {
     private bool _historyRecorded;
-    private bool CanOpen() => !IsBusy && !_disposed;
-    private bool CanRefresh() => CanOpen() && Snapshot is not null;
+    private bool CanRead() => !IsBusy && !_disposed;
+    private bool CanRefresh() => CanRead() && Snapshot is not null;
     private bool CanClearFilters() => !_disposed;
 
-    [RelayCommand(CanExecute = nameof(CanOpen))]
-    private Task OpenAsync() => LoadAsync(selectNewFile: true);
+    /// <summary>Reads an explicit request into this viewer, retaining its snapshot on failure.</summary>
+    /// <param name="request">The immutable file/template choice owned by this read.</param>
+    /// <returns>Whether a snapshot was published successfully before disposal.</returns>
+    public Task<bool> LoadAsync(LogOpenRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return ReadAsync(() => request);
+    }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private Task RefreshAsync() => LoadAsync(selectNewFile: false);
+    private Task RefreshAsync() => CanRefresh() ? ReadAsync(() => ResolveRefresh(Snapshot!)) : Task.CompletedTask;
 
-    private async Task LoadAsync(bool selectNewFile)
+    private async Task<bool> ReadAsync(Func<LogOpenRequest> resolveRequest)
     {
-        // Keep the shared guard even for direct ExecuteAsync calls while a different command is running.
-        if (!CanOpen() || (!selectNewFile && Snapshot is null))
+        if (!CanRead())
         {
-            return;
+            return false;
         }
         IsBusy = true;
-        string? path = selectNewFile ? null : Snapshot!.FilePath;
+        string? path = Snapshot?.FilePath;
         try
         {
-            LogOpenRequest? request = selectNewFile ? _selectLog(Snapshot) : ResolveRefresh(Snapshot!);
-            if (request is null)
-            {
-                return;
-            }
+            LogOpenRequest request = resolveRequest();
             path = request.FilePath;
             ErrorMessage = "";
             LogSnapshot loaded = await _loadSnapshot(request, _lifetime.Token);
             if (_disposed)
             {
-                return;
+                return false;
             }
             Snapshot = loaded;
             ApplyFilters(resetSelection: true);
             RecordHistory(loaded, request.IsTemporary);
             _logger.Information("Loaded log snapshot {FilePath} with {TemplateName}: {EntryCount} entries, {WarningCount} warnings",
                 loaded.FilePath, loaded.Template.Name, Entries.Length, Diagnostics.Length);
+            return true;
         }
         catch (OperationCanceledException)
         {
@@ -56,7 +58,7 @@ public sealed partial class LogViewModel
         {
             if (!_disposed)
             {
-                ErrorMessage = path is null ? $"Could not select a log file. {exception.Message}"
+                ErrorMessage = path is null ? $"Could not load a log file. {exception.Message}"
                     : $"Could not load '{path}'. {exception.Message}";
                 _logger.Error(exception, "Log file operation failed for {FilePath}", path);
             }
@@ -65,6 +67,17 @@ public sealed partial class LogViewModel
         {
             IsBusy = false;
         }
+        return false;
+    }
+
+    /// <summary>Resolves this tab's template choice for an intentional duplicate without changing this tab.</summary>
+    /// <returns>A current saved definition, or the explicitly selected temporary definition.</returns>
+    internal LogOpenRequest ResolveDuplicateRequest()
+    {
+        LogSnapshot snapshot = Snapshot ?? throw new InvalidOperationException("The tab has no loaded file.");
+        return snapshot.UsesTemporaryTemplate
+            ? new(snapshot.FilePath, CompiledLogTemplate.Compile(snapshot.Template), true)
+            : ResolveRefresh(snapshot);
     }
 
     private LogOpenRequest ResolveRefresh(LogSnapshot snapshot)

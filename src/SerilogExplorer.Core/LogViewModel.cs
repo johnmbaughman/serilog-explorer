@@ -10,7 +10,6 @@ namespace SerilogExplorer.Core;
 /// <summary>Owns one file viewer's snapshot, filters, selection, diagnostics, and read lifetime. Use it on the UI thread.</summary>
 public sealed partial class LogViewModel : ObservableObject, IDisposable
 {
-    private readonly Func<LogSnapshot?, LogOpenRequest?> _selectLog;
     private readonly Func<LogOpenRequest, CancellationToken, Task<LogSnapshot>> _loadSnapshot;
     private readonly ViewerSettingsStore _settingsStore;
     private readonly ILogger _logger;
@@ -20,18 +19,14 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
     private bool _changingFilters;
 
     /// <summary>Creates the viewer state and its generated commands; use it on the UI thread.</summary>
-    /// <param name="selectLog">Selects a file/template pair using the current snapshot as context, or returns null on cancel.</param>
     /// <param name="loadSnapshot">Loads the selected immutable request using the supplied cancellation token.</param>
     /// <param name="settingsStore">Resolves current named definitions and records successful reads transactionally.</param>
     /// <param name="logger">Receives operation summaries and failures without logging individual displayed entries.</param>
-    public LogViewModel(Func<LogSnapshot?, LogOpenRequest?> selectLog,
-        Func<LogOpenRequest, CancellationToken, Task<LogSnapshot>> loadSnapshot, ViewerSettingsStore settingsStore, ILogger logger)
+    public LogViewModel(Func<LogOpenRequest, CancellationToken, Task<LogSnapshot>> loadSnapshot, ViewerSettingsStore settingsStore, ILogger logger)
     {
-        ArgumentNullException.ThrowIfNull(selectLog);
         ArgumentNullException.ThrowIfNull(settingsStore);
         ArgumentNullException.ThrowIfNull(loadSnapshot);
         ArgumentNullException.ThrowIfNull(logger);
-        _selectLog = selectLog;
         _settingsStore = settingsStore;
         _loadSnapshot = loadSnapshot;
         _logger = logger;
@@ -45,8 +40,9 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
         _appliedFilter = initialFilter!;
     }
 
-    /// <summary>Gets the application's window title.</summary>
-    public string Title => "Serilog Explorer";
+    /// <summary>Gets the file label assigned by the workspace, including a suffix for duplicate basenames.</summary>
+    [ObservableProperty]
+    public partial string TabTitle { get; internal set; } = "Log";
 
     /// <summary>Gets the observable choices for all six exact Serilog severities.</summary>
     public ImmutableArray<LogLevelSelection> Levels { get; }
@@ -81,8 +77,11 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
     /// <summary>Gets the last successfully loaded snapshot, retained when another load fails.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Entries), nameof(Diagnostics), nameof(UnrecognizedText),
-        nameof(CurrentFilePath), nameof(CurrentTemplateName), nameof(WarningSummary), nameof(TotalEntryCount), nameof(Status), nameof(Description))]
+        nameof(CurrentFilePath), nameof(CurrentTemplateName), nameof(TabToolTip), nameof(WarningSummary), nameof(TotalEntryCount), nameof(Status), nameof(Description))]
     public partial LogSnapshot? Snapshot { get; private set; }
+
+    /// <summary>Gets the full file path and actual loaded template for the tab's tooltip.</summary>
+    public string TabToolTip => CurrentFilePath + Environment.NewLine + CurrentTemplateName;
 
     /// <summary>Gets all parsed entries from the loaded snapshot, before filtering.</summary>
     public ImmutableArray<LogEntry> Entries => Snapshot?.Content.Entries ?? [];
@@ -144,7 +143,7 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
     /// <summary>Gets whether selection or loading is in progress and conflicting commands are disabled.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Status), nameof(Description))]
-    [NotifyCanExecuteChangedFor(nameof(OpenCommand), nameof(RefreshCommand), nameof(ClearFiltersCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(ClearFiltersCommand))]
     public partial bool IsBusy { get; private set; }
 
     partial void OnSearchTextChanged(string value)
@@ -184,7 +183,6 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
     {
         // Disposal changes a non-observable lifecycle guard, so invalidate the
         // generated commands explicitly as well as through IsBusy notifications.
-        OpenCommand.NotifyCanExecuteChanged();
         RefreshCommand.NotifyCanExecuteChanged();
         ClearFiltersCommand.NotifyCanExecuteChanged();
     }

@@ -29,8 +29,8 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
     public async Task BothFormatsOpenAndRememberTheirDefinitions(int index)
     {
         LogOpenRequest request = WriteLog(index);
-        using var model = Create(_ => request);
-        await model.OpenCommand.ExecuteAsync(null);
+        using var model = Create();
+        await model.LoadAsync(request);
         Assert.Single(model.Entries);
         Assert.Equal(request.Template.Definition, model.Snapshot!.Template);
         Assert.Empty(model.HistoryWarning);
@@ -48,8 +48,8 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
     public async Task RefreshUsesEditedAndRenamedDefinitionsWithoutChangingThePriorSnapshot()
     {
         LogOpenRequest request = WriteLog(0);
-        using var model = Create(_ => request);
-        await model.OpenCommand.ExecuteAsync(null);
+        using var model = Create();
+        await model.LoadAsync(request);
         LogSnapshot original = model.Snapshot!;
         LogTemplate changed = original.Template with { Name = "Renamed", Template = "changed " + original.Template.Template };
         _store.UpdateTemplate(original.Template, changed);
@@ -69,8 +69,8 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
     public async Task DeletedAssociationPreservesSnapshotUntilAnotherExplicitOpen()
     {
         LogOpenRequest request = WriteLog(0);
-        using var model = Create(_ => request);
-        await model.OpenCommand.ExecuteAsync(null);
+        using var model = Create();
+        await model.LoadAsync(request);
         LogSnapshot previous = model.Snapshot!;
         LogEntry? selection = model.SelectedEntry;
         _store.DeleteTemplate(previous.Template);
@@ -80,34 +80,26 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
         Assert.Same(selection, model.SelectedEntry);
         Assert.Contains("Use Open", model.ErrorMessage);
         Assert.Null(Assert.Single(_store.LoadOrCreate().History.Files).TemplateName);
-        await model.OpenCommand.ExecuteAsync(null);
+        await model.LoadAsync(request);
         Assert.Empty(model.ErrorMessage);
         Assert.Equal(previous.Template.Name, Assert.Single(_store.LoadOrCreate().History.Files).TemplateName);
     }
 
-    /// <summary>A failed read and canceled selection preserve identity, filters, selection, and saved history.</summary>
+    /// <summary>A failed explicit read preserves identity, filters, selection, and saved history.</summary>
     [Fact]
-    public async Task MissingFilesAndCancelNeverChangeThePreviousViewOrHistory()
+    public async Task MissingFilesNeverChangeThePreviousViewOrHistory()
     {
         LogOpenRequest request = WriteLog(1);
-        LogOpenRequest? next = request;
-        using var model = Create(_ => next);
-        await model.OpenCommand.ExecuteAsync(null);
+        using var model = Create();
+        await model.LoadAsync(request);
         model.SearchText = "Processing";
         LogSnapshot original = model.Snapshot!;
         LogEntry? selected = model.SelectedEntry;
         byte[] before = File.ReadAllBytes(_settingsPath);
-        next = request with { FilePath = Path.Combine(_directory, "missing.log") };
-        await model.OpenCommand.ExecuteAsync(null);
+        await model.LoadAsync(request with { FilePath = Path.Combine(_directory, "missing.log") });
         Assert.Same(original, model.Snapshot);
         Assert.Same(selected, model.SelectedEntry);
         Assert.Equal("Processing", model.SearchText);
-        Assert.Equal(before, File.ReadAllBytes(_settingsPath));
-        string error = model.ErrorMessage;
-        next = null;
-        await model.OpenCommand.ExecuteAsync(null);
-        Assert.Equal(error, model.ErrorMessage);
-        Assert.Same(original, model.Snapshot);
         Assert.Equal(before, File.ReadAllBytes(_settingsPath));
     }
 
@@ -117,8 +109,8 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
     {
         LogOpenRequest source = WriteLog(0);
         LogOpenRequest wrong = source with { Template = CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1]) };
-        using var model = Create(_ => wrong);
-        await model.OpenCommand.ExecuteAsync(null);
+        using var model = Create();
+        await model.LoadAsync(wrong);
         Assert.Empty(model.Entries);
         Assert.NotEmpty(model.UnrecognizedText);
         Assert.NotEmpty(model.Diagnostics);
@@ -133,10 +125,10 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
     {
         LogOpenRequest request = WriteLog(0);
         _store.LoadOrCreate();
-        using var model = Create(_ => request);
+        using var model = Create();
         using (var held = new FileStream(_settingsPath + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            await model.OpenCommand.ExecuteAsync(null);
+            await model.LoadAsync(request);
             Assert.Single(model.Entries);
             Assert.Empty(model.ErrorMessage);
             Assert.Contains("could not be saved", model.HistoryWarning);
@@ -153,10 +145,10 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
     {
         LogOpenRequest request = WriteLog(0);
         _store.RecordOpen(request.FilePath, "Serilog Explorer");
-        using var model = Create(_ => request);
+        using var model = Create();
         using (var held = new FileStream(_settingsPath + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            await model.OpenCommand.ExecuteAsync(null);
+            await model.LoadAsync(request);
         }
         await model.RefreshCommand.ExecuteAsync(null);
         Assert.Single(model.Entries);
@@ -169,8 +161,8 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
     public async Task RefreshKeepsItsNamedDefinitionWhenAnotherInstanceChangesRecentHistory()
     {
         LogOpenRequest request = WriteLog(0);
-        using var model = Create(_ => request);
-        await model.OpenCommand.ExecuteAsync(null);
+        using var model = Create();
+        await model.LoadAsync(request);
         _store.RecordOpen(request.FilePath, "Serilog Explorer");
         await model.RefreshCommand.ExecuteAsync(null);
         Assert.Single(model.Entries);
@@ -184,8 +176,8 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
     public async Task InvalidSettingsNeverReplaceTheRefreshDefinition()
     {
         LogOpenRequest request = WriteLog(0);
-        using var model = Create(_ => request);
-        await model.OpenCommand.ExecuteAsync(null);
+        using var model = Create();
+        await model.LoadAsync(request);
         LogSnapshot before = model.Snapshot!;
         File.WriteAllText(_settingsPath, "{ invalid");
         await model.RefreshCommand.ExecuteAsync(null);
@@ -205,8 +197,8 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
         Assert.False(selection.CanOpen);
         selection.SelectedTemplate = selection.Templates[0];
         Assert.True(selection.TryCreateRequest(out LogOpenRequest? request));
-        using var model = Create(_ => request);
-        await model.OpenCommand.ExecuteAsync(null);
+        using var model = Create();
+        await model.LoadAsync(request!);
         LogSnapshot before = model.Snapshot!;
         Assert.True(before.UsesTemporaryTemplate);
         Assert.Contains("temporary built-in", model.CurrentTemplateName);
@@ -228,8 +220,8 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _loader.LoadAsync(request, canceled.Token));
     }
 
-    private LogViewModel Create(Func<LogSnapshot?, LogOpenRequest?> selector)
-        => new(selector, _loader.LoadAsync, _store, Mock.Of<ILogger>());
+    private LogViewModel Create()
+        => new(_loader.LoadAsync, _store, Mock.Of<ILogger>());
 
     /// <summary>Optional captured header values are exposed as rendered detail text after a selected-template load.</summary>
     [Fact]
@@ -240,8 +232,8 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
         CompiledLogTemplate compiled = CompiledLogTemplate.Compile(definition);
         string path = Path.Combine(_directory, "fields.log");
         await File.WriteAllTextAsync(path, TemplatePreview.Render(compiled));
-        using var model = Create(_ => new(path, compiled));
-        await model.OpenCommand.ExecuteAsync(null);
+        using var model = Create();
+        await model.LoadAsync(new(path, compiled));
         Assert.Contains("TraceId: 0123456789abcdef0123456789abcdef", model.SelectedEntryFields);
         Assert.Contains("SpanId: 0123456789abcdef", model.SelectedEntryFields);
         Assert.Contains("Sample customer", model.SelectedEntryFields);

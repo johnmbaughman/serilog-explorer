@@ -5,16 +5,31 @@
         Title="{Binding Title}" Width="1200" Height="800" MinWidth="760" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Style="{StaticResource MaterialDesignWindow}">
+    <Window.Resources>
+        <DataTemplate x:Key="FileTabHeader">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding TabTitle}" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <Button Content="×" Click="CloseFileTab" Margin="8,0,0,0" Width="24" Height="24" Padding="0"
+                        Style="{StaticResource MaterialDesignToolButton}"
+                        AutomationProperties.AutomationId="CloseFileTab" AutomationProperties.Name="Close file tab"
+                        ToolTip="Close this tab" />
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenCommand}" />
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+        <KeyBinding Key="W" Modifiers="Control" Command="{Binding CloseCommand}" />
+        <KeyBinding Key="Tab" Modifiers="Control" Command="{Binding NextTabCommand}" />
+        <KeyBinding Key="Tab" Modifiers="Control+Shift" Command="{Binding PreviousTabCommand}" />
     </Window.InputBindings>
-    <Grid Margin="24">
+    <Grid Margin="16">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,16">
+        <DockPanel Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="_Templates…" Click="ManageTemplates" Margin="0,0,12,0"
                         AutomationProperties.AutomationId="ManageTemplates" AutomationProperties.Name="Manage log templates" />
@@ -28,6 +43,59 @@
             <TextBlock AutomationProperties.AutomationId="ApplicationHeading"
                        Text="{Binding Title}" FontSize="26" FontWeight="SemiBold" />
         </DockPanel>
-        <ContentControl x:Name="ViewerHost" Grid.Row="1" />
+        <StackPanel Grid.Row="1" Margin="0,0,0,8">
+            <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontWeight="SemiBold"
+                       AutomationProperties.AutomationId="OpenError" AutomationProperties.LiveSetting="Assertive">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ErrorMessage}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <TextBlock Text="{Binding PendingOpenCount, StringFormat=Opening files: {0}}"
+                       AutomationProperties.AutomationId="PendingOpens">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding PendingOpenCount}" Value="0">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </StackPanel>
+        <Grid Grid.Row="2">
+            <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="Open a log file to browse its entries." AutomationProperties.AutomationId="EmptyStateDescription" />
+                <TextBlock Text="No log file loaded" Margin="0,12,0,0" AutomationProperties.AutomationId="ViewerStatus" />
+            </StackPanel>
+            <TabControl x:Name="FileTabs" AutomationProperties.AutomationId="FileTabs"
+                        SelectionChanged="SelectFileTab" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                <TabControl.Style>
+                    <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TabControl.Style>
+            </TabControl>
+        </Grid>
     </Grid>
 </Window>

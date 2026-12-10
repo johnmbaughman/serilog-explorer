@@ -35,7 +35,8 @@ public partial class App : Application
             }
 
             var loader = new LogSnapshotLoader();
-            var viewModel = new LogViewModel(current => SelectLogFile(settingsStore, current), loader.LoadAsync, settingsStore, Log.ForContext<LogViewModel>());
+            var viewModel = new MainViewModel(current => SelectLogFile(settingsStore, current), ChooseDuplicate,
+                loader.LoadAsync, settingsStore, Log.ForContext<MainViewModel>());
             MainWindow = new MainWindow(viewModel, settingsStore);
             MainWindow.Closed += (_, _) => viewModel.Dispose();
             MainWindow.Show();
@@ -59,6 +60,13 @@ public partial class App : Application
     {
         var dialog = new OpenLogWindow(new OpenLogViewModel(store, current), store) { Owner = MainWindow };
         return dialog.ShowDialog() == true ? dialog.Request : null;
+    }
+
+    private DuplicateFileChoice ChooseDuplicate(LogViewModel existing)
+    {
+        var dialog = new DuplicateFileWindow(existing) { Owner = MainWindow };
+        dialog.ShowDialog();
+        return dialog.Choice;
     }
 
     /// <inheritdoc />

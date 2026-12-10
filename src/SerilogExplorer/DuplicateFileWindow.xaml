@@ -1,0 +1,25 @@
+<Window x:Class="SerilogExplorer.DuplicateFileWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="File already open" Width="680" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource MaterialDesignWindow}">
+    <StackPanel Margin="24">
+        <TextBlock Text="This file is already open in another tab." FontSize="20" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding TabTitle}" Margin="0,16,0,4" FontWeight="SemiBold"
+                   AutomationProperties.AutomationId="DuplicateTargetTab" />
+        <TextBlock Text="{Binding CurrentFilePath}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding CurrentTemplateName}" Margin="0,4,0,12" TextWrapping="Wrap" />
+        <TextBlock Text="File tail watching is available." TextWrapping="Wrap"
+                   AutomationProperties.AutomationId="DuplicateTailGuidance" />
+        <TextBlock Text="Switch to the existing tab, or open another independent tab using its template choice."
+                   TextWrapping="Wrap" Margin="0,8,0,20" />
+        <WrapPanel HorizontalAlignment="Right">
+            <Button Content="_Switch to tab" Click="SwitchTab" IsDefault="True" Margin="0,0,12,8"
+                    AutomationProperties.AutomationId="SwitchToTab" />
+            <Button Content="_Open another tab" Click="OpenAnother" Margin="0,0,12,8"
+                    AutomationProperties.AutomationId="OpenAnotherTab" />
+            <Button Content="_Cancel" IsCancel="True" Margin="0,0,0,8"
+                    AutomationProperties.AutomationId="CancelDuplicate" />
+        </WrapPanel>
+    </StackPanel>
+</Window>

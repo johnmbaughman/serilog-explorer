@@ -31,7 +31,8 @@ public sealed partial class ShellTests
     {
         if (useKeyboardShortcut)
         {
-            AutomationElement search = FindElement(window, "SearchText");
+            AutomationElement search = window.FindFirstDescendant(cf => cf.ByAutomationId("SearchText"))
+                ?? FindElement(window, "OpenLogFile");
             search.Focus();
             WaitUntil(() => search.Properties.HasKeyboardFocus.ValueOrDefault);
             Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_O);

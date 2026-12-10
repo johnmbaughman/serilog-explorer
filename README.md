@@ -22,13 +22,23 @@ Tests include an STA-thread WPF smoke check for theme/bindings, minimum layout, 
 
 ## Using the viewer
 
-1. Choose **Open** (Ctrl+O). In **Open Log**, enter a path or use **Browse…**, choose its required output template, then choose **Open**.
+1. Choose **Open** (Ctrl+O). In **Open Log**, enter a path or use **Browse…**, choose its required output template, then choose **Open**. A successful read creates and selects a new file tab.
 2. Browse the timestamp, level, and message preview columns. The grid preserves file order and virtualizes rows for files of a few MB.
 3. Select a row to inspect its complete message and exception text, source context, optional captured core fields, and line range. The **Raw entry** tab shows the original entry. Detail text is read-only and can be selected and copied.
 4. Inspect the **Warnings** and **Unrecognized text** tabs when the file contains unsupported or malformed content. Empty and wholly unrecognized files have explanatory states.
-5. Choose **Refresh** (F5) to take a new snapshot. Successful loads select the first matching entry. A failed Open or Refresh reports the attempted file and keeps the previous snapshot and selection. Canceling Open Log leaves the displayed state unchanged. Canceling Browse returns to the selection dialog without opening or recording a file.
+5. Choose **Refresh** (F5) to take a new snapshot in the active tab. Successful reads select the first matching entry in that tab. A failed Open creates no tab; failed Refresh keeps that tab's previous snapshot and selection. Canceling Open Log leaves the workspace unchanged. Canceling Browse returns to the selection dialog without opening or recording a file.
 
-Open and Refresh are disabled while a selection or read is in progress; loads cannot overlap. Closing the window cancels the active read. The entry list and details area can be resized with their divider. Reading is read-only and allows another process to continue writing. There is no automatic refresh or live following yet.
+Each tab reads independently, with one read at a time per tab. Other tabs and Open stay usable during a read. Refresh always targets the tab selected when it starts. Closing a tab cancels its read; closing the window cancels all tab and pending-open reads. The entry list and details area can be resized with their divider. Reading is read-only and allows another process to continue writing. There is no automatic refresh or live following yet.
+
+### File tabs
+
+- Each tab keeps its own snapshot, template actually used, filters, selected entry, detail page, divider position, and operation feedback. New tabs start with default filters. Use **Ctrl+Tab** and **Ctrl+Shift+Tab** to cycle files; use the tab's close button or **Ctrl+W** to close it. Closing the last tab leaves Open available in an empty workspace.
+- Headers distinguish files with the same basename. Hover over a tab for its full path and loaded template. Tabs are kept only for this window; they are not restored after restart. Each open snapshot consumes memory.
+- Opening an already-open path shows **Switch to tab**, **Open another tab**, and **Cancel**. Switch does not reread. Open another uses the identified existing tab's template choice, resolving its current saved definition, and creates an independent tab with default filters. If several tabs match, the active match is targeted, otherwise the first match in tab order. Path comparisons are normalized and case-insensitive; hard-link aliases are not detected.
+- To choose a different template for an already-open path, close its existing tabs first, then Open with the new choice. This also applies after deleting its definition or repairing temporary settings. An intentional duplicate of a temporary tab retains that temporary choice and does not save history.
+- A second request for a file whose first Open is still pending reports that it is already opening. Wait for its tab before opening an intentional duplicate.
+
+The duplicate alert includes future-facing tail-watching wording requested for this internal build. Actual tail watching remains unimplemented; use Refresh for new content. See the [multiple-tabs plan](multiple-tabs-plan.md) for that development decision and acceptance evidence.
 
 ### Open Log, templates, and recent history
 
@@ -39,7 +49,7 @@ The file path and template are one load request. The viewer shows the definition
 - New file choices can start with the current viewer template selected. On a fresh start, Serilog Explorer is preselected only if that named catalog entry exists. An empty catalog stays empty: use **Templates…** inside Open Log to create a definition, then select it. **Reload** rereads the catalog and history; closing the template editor also refreshes the choices.
 - Successful reads, including readable files with no recognized entries, update recent files/folders only after the read succeeds. The latest 20 of each persist beside the catalog and survive restart. Paths are normalized and deduplicated case-insensitively. Failed reads and canceled selections preserve history.
 - **Refresh** resolves the current named definition, using the saved association to follow renames, so edits and renames take effect on the next read. A different recent-file template chosen in another instance does not replace this viewer's still-valid named definition. Deletion requires a new explicit choice through Open. The displayed snapshot keeps its original definition/content until a read succeeds; changing templates in the editor never rereads the log automatically.
-- A wrong template can produce zero parsed entries. Inspect retained raw content and warnings, then reopen with the correct template; the viewer never guesses or switches formats.
+- A wrong template can produce zero parsed entries. Inspect retained raw content and warnings, close its file tabs, then reopen with the correct template; the viewer never guesses or switches formats.
 
 A history-save failure shows a separate warning while leaving the successfully loaded log visible. If its association could not be saved, Refresh uses the name actually loaded rather than reverting to older history; after a subsequent rename or deletion, use Open to choose again.
 
@@ -53,7 +63,7 @@ When settings are unreadable, Open Log offers the two clearly labeled **temporar
 - Active filters combine with AND. Filtering preserves file order and does not change the loaded snapshot, diagnostics, or unrecognized text.
 - The status shows matching / total parsed entries and the total warning count. A zero-match view clears entry details and explains that no entries match; warnings and unrecognized content remain inspectable in their tabs.
 - Invalid dates or a reversed range show a validation message and keep the last valid filters applied. Correct the inputs or use **Clear filters** to recover. If a new snapshot loads while the inputs are invalid, the last valid filters apply to the new data.
-- **Clear filters** restores all levels, removes both bounds and the search text, and clears filter validation. Filters remain active across Open and Refresh. Selection is preserved while its entry remains visible; otherwise the first matching entry is selected, or details are cleared if nothing matches.
+- **Clear filters** restores all levels, removes both bounds and the search text, and clears filter validation. Filters remain active across Refresh and tab switches; new tabs start with default filters. Selection is preserved while its entry remains visible; otherwise the first matching entry is selected, or details are cleared if nothing matches.
 
 ### Core parsing and snapshot loading
 

@@ -75,7 +75,9 @@ public sealed partial class ShellTests
             WaitForError(window);
             Assert.Contains("Use Open", FindElement(window, "LoadError").Name);
             Assert.Contains("Edited definition", FindElement(window, "EntryMessage").AsTextBox().Text);
+            CloseActiveFileTab(window);
             Window selection = OpenSelection(application, automation, window);
+            FindElement(selection, "OpenLogPath").AsTextBox().Text = path;
             Assert.False(FindElement(selection, "ConfirmOpenLog").IsEnabled);
             FindElement(selection, "OpenLogTemplate").AsComboBox().Select("Serilog Explorer");
             ConfirmSelection(application, automation, window, selection);
@@ -144,7 +146,9 @@ public sealed partial class ShellTests
             WaitForError(window);
             Assert.Contains("Use Open", FindElement(window, "LoadError").Name);
             File.Delete(settingsPath); // Explicit repair of this fixture's intentionally corrupt file.
+            CloseActiveFileTab(window);
             selection = OpenSelection(application, automation, window);
+            FindElement(selection, "OpenLogPath").AsTextBox().Text = path;
             FindElement(selection, "OpenLogTemplate").AsComboBox().Select("Serilog Explorer");
             ConfirmSelection(application, automation, window, selection);
             WaitForStatus(window, "Entries: 1 / 1 | Warnings: 0");
@@ -197,6 +201,7 @@ public sealed partial class ShellTests
             FindElement(selection, "RecentLogFiles").AsComboBox().Select(0);
             Assert.Equal(path, FindElement(selection, "OpenLogPath").AsTextBox().Text);
             ConfirmSelection(application, automation, window, selection);
+            ChooseDuplicate(application, automation, window, "OpenAnotherTab");
             WaitForError(window);
             WaitForStatus(window, "Entries: 1 / 1 | Warnings: 0");
             Assert.Equal(path, FindElement(window, "CurrentFilePath").Name);
