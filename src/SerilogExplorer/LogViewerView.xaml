@@ -35,10 +35,20 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0">
-            <TextBlock Text="{Binding CurrentFilePath}" ToolTip="{Binding CurrentFilePath}"
-                       AutomationProperties.AutomationId="CurrentFilePath" TextTrimming="CharacterEllipsis" />
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                    <CheckBox Content="_Auto-refresh" IsChecked="{Binding AutoRefreshEnabled}" Margin="0,0,12,0"
+                              AutomationProperties.AutomationId="AutoRefresh" AutomationProperties.Name="Auto-refresh"
+                              ToolTip="Check this file for changes about once per second using its loaded template" />
+                    <CheckBox Content="_Follow newest" IsChecked="{Binding FollowNewest}" IsEnabled="{Binding AutoRefreshEnabled}"
+                              AutomationProperties.AutomationId="FollowNewest" AutomationProperties.Name="Follow newest"
+                              ToolTip="Select and reveal the newest matching entry after automatic updates" />
+                </StackPanel>
+                <TextBlock Text="{Binding CurrentFilePath}" ToolTip="{Binding CurrentFilePath}"
+                           AutomationProperties.AutomationId="CurrentFilePath" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
             <TextBlock Text="{Binding CurrentTemplateName}" Style="{StaticResource OptionalMessage}"
-                       AutomationProperties.AutomationId="CurrentTemplateName" />
+                       AutomationProperties.AutomationId="CurrentTemplateName" Margin="0,4,0,4" />
         </StackPanel>
         <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="4" Margin="0,8,0,4"
                      AutomationProperties.Name="Loading snapshot">
@@ -107,11 +117,13 @@
                        Style="{StaticResource OptionalMessage}" FontWeight="SemiBold" />
             <TextBlock Text="{Binding HistoryWarning}" Style="{StaticResource OptionalMessage}"
                        AutomationProperties.AutomationId="HistoryWarning" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding AutoRefreshWarning}" Style="{StaticResource OptionalMessage}"
+                       AutomationProperties.AutomationId="AutoRefreshWarning" AutomationProperties.LiveSetting="Polite" />
             <TextBlock AutomationProperties.AutomationId="WarningSummary" Text="{Binding WarningSummary}"
                        Style="{StaticResource OptionalMessage}" />
         </StackPanel>
         <Grid Grid.Row="3" Margin="0,8,0,0">
-            <DataGrid ItemsSource="{Binding VisibleEntries}" SelectedItem="{Binding SelectedEntry}"
+            <DataGrid x:Name="EntriesGrid" ItemsSource="{Binding VisibleEntries}" SelectedItem="{Binding SelectedEntry}"
                       AutomationProperties.AutomationId="EntriesGrid" AutomationProperties.Name="Log entries"
                       IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                       CanUserSortColumns="False" SelectionMode="Single" SelectionUnit="FullRow"

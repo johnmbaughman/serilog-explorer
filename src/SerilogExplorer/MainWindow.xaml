@@ -43,7 +43,7 @@
             <TextBlock AutomationProperties.AutomationId="ApplicationHeading"
                        Text="{Binding Title}" FontSize="26" FontWeight="SemiBold" />
         </DockPanel>
-        <StackPanel Grid.Row="1" Margin="0,0,0,8">
+        <StackPanel Grid.Row="1">
             <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontWeight="SemiBold"
                        AutomationProperties.AutomationId="OpenError" AutomationProperties.LiveSetting="Assertive">
                 <TextBlock.Style>

@@ -42,6 +42,7 @@ public partial class MainWindow : Window
             foreach (LogViewModel removed in _views.Keys.Where(tab => !_viewModel.Tabs.Contains(tab)).ToArray())
             {
                 TabItem item = _views[removed];
+                (item.Content as LogViewerView)?.Dispose();
                 FileTabs.Items.Remove(item);
                 item.Content = null;
                 _views.Remove(removed);
@@ -104,6 +105,10 @@ public partial class MainWindow : Window
         ((INotifyCollectionChanged)_viewModel.Tabs).CollectionChanged -= TabsChanged;
         _viewModel.PropertyChanged -= WorkspaceChanged;
         _viewModel.Dispose();
+        foreach (TabItem item in _views.Values)
+        {
+            (item.Content as LogViewerView)?.Dispose();
+        }
         base.OnClosed(e);
     }
 }

@@ -77,6 +77,7 @@ public sealed class WindowSmokeTests
                     }
 
                     TextBox message = Find<TextBox>(window, "EntryMessage");
+                    Assert.True(message.ActualHeight >= 20, "The minimum layout must leave a readable message line.");
                     Assert.True(message.IsReadOnly);
                     message.SelectAll();
                     Assert.Equal(snapshot.Content.Entries[0].Message, message.SelectedText);

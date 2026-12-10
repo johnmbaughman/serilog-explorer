@@ -137,7 +137,7 @@ public sealed partial class LogViewModel
         if (temporary)
         {
             HistoryWarning = "Opened with a temporary built-in template. Recent history was not saved. "
-                + "Repair settings and use Open to choose a saved template before refreshing.";
+                + "Repair settings and use Open to choose a saved template before manually refreshing.";
             return;
         }
         try

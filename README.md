@@ -30,7 +30,7 @@ Tests include an STA-thread WPF smoke check for theme/bindings, minimum layout, 
 4. Inspect the **Warnings** and **Unrecognized text** tabs when the file contains unsupported or malformed content. Empty and wholly unrecognized files have explanatory states.
 5. Choose **Refresh** (F5) to take a new snapshot in the active tab. Successful reads select the first matching entry in that tab. A failed Open creates no tab; failed Refresh keeps that tab's previous snapshot and selection. Canceling Open Log leaves the workspace unchanged. Canceling Browse returns to the selection dialog without opening or recording a file.
 
-Each tab reads independently, with one read at a time per tab. Other tabs and Open stay usable during a read. Refresh always targets the tab selected when it starts. Closing a tab cancels its read; closing the window cancels all tab and pending-open reads. The entry list and details area can be resized with their divider. Reading is read-only and allows another process to continue writing. There is no automatic refresh or live following yet.
+Each tab reads independently, with one read at a time per tab. Other tabs and Open stay usable during a read. Refresh always targets the tab selected when it starts. Closing a tab cancels its read; closing the window cancels all tab and pending-open reads. The entry list and details area can be resized with their divider. Reading is read-only and allows another process to continue writing. Automatic updates are optional in each tab.
 
 ### File tabs
 
@@ -40,7 +40,16 @@ Each tab reads independently, with one read at a time per tab. Other tabs and Op
 - To choose a different template for an already-open path, close its existing tabs first, then Open with the new choice. This also applies after deleting its definition or repairing temporary settings. An intentional duplicate of a temporary tab retains that temporary choice and does not save history.
 - A second request for a file whose first Open is still pending reports that it is already opening. Wait for its tab before opening an intentional duplicate.
 
-The duplicate alert includes future-facing tail-watching wording requested for this internal build. Actual tail watching remains unimplemented; use Refresh for new content. See the [multiple-tabs plan](multiple-tabs-plan.md) for that development decision and acceptance evidence.
+### Automatic updates and following
+
+- Enable **Auto-refresh** above a tab's grid to check its path about once per second. It starts off in every new tab. Background tabs keep checking independently; unchanged files are not reread. Closing a tab or the window stops its checks.
+- Updates preserve filters, the selected entry, and scroll position when possible. If replacement, truncation, or filtering removes that entry, the first matching entry is selected and the viewport is clamped to available content.
+- Enable **Follow newest** separately to select and reveal the last matching entry after automatic updates. It starts off and is available while Auto-refresh is enabled. Turn it off to inspect earlier entries without automatic scrolling.
+- Automatic reads use the exact template definition already loaded, including temporary built-ins. Saved edits, renames, and deletions do not change an automatic read's format. **Refresh** still resolves the current saved definition and selects the first matching entry. Automatic reads do not rewrite recent history.
+- Missing, locked, or invalidly encoded files keep their last successful snapshot and show separate automatic-update feedback. Checking continues so a repaired/recreated file can recover automatically. Disable Auto-refresh to stop an in-flight automatic read; late results are ignored.
+- This is metadata polling plus complete snapshot rereads for small files. Growth, shrinkage, removal/reappearance, and ordinary same-size edits/replacements are detected using byte length and timestamps. Changes that preserve all observed metadata may be missed; use manual Refresh when needed. The reader follows the chosen path, so a rotated file under a different filename requires Open. Files remain in-memory snapshots rather than an incremental large-file tail index.
+
+See the [automatic-refresh plan](auto-refresh-plan.md) for the TailBlazer assessment, implementation stages, acceptance evidence, and queued date-picker work.
 
 ### Open Log, templates, and recent history
 
