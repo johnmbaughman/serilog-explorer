@@ -25,7 +25,7 @@ public sealed class ReadingPalette
         string[] levels = dark
             ? ["#94A3B8", "#60A5FA", "#4ADE80", "#FBBF24", "#F87171", "#C084FC"]
             : ["#475569", "#1D4ED8", "#166534", "#854D0E", "#B91C1C", "#7E22CE"];
-        var colors = ImmutableDictionary.CreateBuilder<ReadingColorRole, string>();
+        ImmutableDictionary<ReadingColorRole, string>.Builder colors = ImmutableDictionary.CreateBuilder<ReadingColorRole, string>();
         for (int index = 0; index < levels.Length; index++)
         {
             colors[(ReadingColorRole)index] = levels[index];
