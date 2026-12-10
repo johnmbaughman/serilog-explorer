@@ -33,9 +33,13 @@ public sealed partial class LogViewModel
             _automaticCancellation?.Cancel();
             AutoRefreshWarning = "";
         }
-        else if (FollowNewest && !_disposed)
+        else if (!_disposed)
         {
-            SelectedEntry = VisibleEntries.LastOrDefault();
+            ResetBrowsingForWatching();
+            if (FollowNewest)
+            {
+                SelectedEntry = VisibleEntries.LastOrDefault();
+            }
         }
     }
 

@@ -86,6 +86,13 @@ public sealed class WindowSmokeTests
                     DataGrid grid = Find<DataGrid>(window, "EntriesGrid");
                     Assert.Equal(3, grid.Columns.Count);
                     Assert.All(grid.Columns, column => Assert.True(column.ActualWidth > 0, $"{column.Header} column has no width"));
+                    viewModel.SelectedTab!.CycleSort(LogSortColumn.Timestamp);
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                    Assert.Equal(System.ComponentModel.ListSortDirection.Ascending, grid.Columns[0].SortDirection);
+                    viewModel.SelectedTab.AutoRefreshEnabled = true;
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                    Assert.All(grid.Columns, column => Assert.Null(column.SortDirection));
+                    viewModel.SelectedTab.AutoRefreshEnabled = false;
                     SaveMinimumLayout(window);
                     VerifyTemplateEditor(window);
                     VerifyOpenLogWindow(window, store);

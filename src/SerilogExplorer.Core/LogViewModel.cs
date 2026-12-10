@@ -47,7 +47,7 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
     /// <summary>Gets the observable choices for all six exact Serilog severities.</summary>
     public ImmutableArray<LogLevelSelection> Levels { get; }
 
-    /// <summary>Gets the entries matching the last valid filters, in file order.</summary>
+    /// <summary>Gets the entries matching the last valid filters in the selected stable ordering.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MatchingEntryCount), nameof(HasEntries), nameof(Status), nameof(Description))]
     public partial ImmutableArray<LogEntry> VisibleEntries { get; private set; } = [];
@@ -154,7 +154,7 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
             return;
         }
 
-        ApplyFilters();
+        FilterControlsChanged();
     }
 
     partial void OnStartTextChanged(string value)
@@ -165,7 +165,7 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
             return;
         }
 
-        ApplyFilters();
+        FilterControlsChanged();
     }
 
     partial void OnEndTextChanged(string value)
@@ -176,7 +176,7 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
             return;
         }
 
-        ApplyFilters();
+        FilterControlsChanged();
     }
 
     private void NotifyCommands()
@@ -191,7 +191,7 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
     {
         if (e.PropertyName == nameof(LogLevelSelection.IsSelected))
         {
-            ApplyFilters();
+            FilterControlsChanged();
         }
     }
 
@@ -209,7 +209,7 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
         }
 
         FilterError = error.Length == 0 ? "" : error + " The last valid filters remain applied.";
-        ImmutableArray<LogEntry> filtered = _appliedFilter.Apply(Entries);
+        ImmutableArray<LogEntry> filtered = ApplyOrdering(_appliedFilter.Apply(Entries));
         // Save selection before notifying the grid, which may clear SelectedItem
         // while its ItemsSource changes. Preserve only entries still in this view.
         LogEntry? nextSelection = !resetSelection && SelectedEntry is { } selected
@@ -226,6 +226,13 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
             return;
         }
 
+        PauseWatching("clearing filters");
+        ResetFilterControls();
+        ApplyFilters();
+    }
+
+    private void ResetFilterControls()
+    {
         _changingFilters = true;
         try
         {
@@ -242,7 +249,6 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
             _changingFilters = false;
         }
 
-        ApplyFilters();
     }
 
     /// <summary>Cancels active loading, releases subscriptions and lifetime resources, and disables commands; repeated calls are safe.</summary>

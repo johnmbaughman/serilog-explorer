@@ -38,6 +38,14 @@ public partial class LogViewerView
 
     private void ViewerStateChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(LogViewModel.SortColumn) or nameof(LogViewModel.SortDescending))
+        {
+            UpdateSortGlyphs();
+        }
+        if (e.PropertyName == nameof(LogViewModel.VisibleEntries))
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(UpdateSortGlyphs));
+        }
         if (e.PropertyName == nameof(LogViewModel.AutoRefreshEnabled))
         {
             _timer.IsEnabled = _viewModel.AutoRefreshEnabled;

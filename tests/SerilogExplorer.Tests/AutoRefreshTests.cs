@@ -6,7 +6,7 @@ using SerilogExplorer.Core;
 namespace SerilogExplorer.Tests;
 
 /// <summary>Exercises automatic change checks against real shared files without waiting for a scheduler.</summary>
-public sealed class AutoRefreshTests : IDisposable
+public sealed partial class AutoRefreshTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "SerilogExplorer-auto-" + Guid.NewGuid().ToString("N"));
     private readonly string _path;
@@ -47,43 +47,47 @@ public sealed class AutoRefreshTests : IDisposable
         Assert.Equal(settings, File.ReadAllBytes(Path.Combine(_directory, "settings.json")));
     }
 
-    /// <summary>Appending preserves selected entries and filters, including continuation growth in the last entry.</summary>
+    /// <summary>Appending preserves selected entries, including continuation growth in the last entry.</summary>
     /// <param name="continuation">Whether to extend the selected final entry instead of adding a new header.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AppendsPreserveSelectionFiltersAndHistory(bool continuation)
+    public async Task AppendsPreserveSelectionAndHistory(bool continuation)
     {
         using LogViewModel model = await Open();
-        model.SearchText = "second";
+        model.SelectedEntry = model.Entries[1];
         string raw = model.SelectedEntry!.RawText;
         byte[] settings = File.ReadAllBytes(Path.Combine(_directory, "settings.json"));
         await File.AppendAllTextAsync(_path, continuation ? "continuation details\n" : Entry("third"));
         await model.CheckForUpdatesAsync();
         Assert.Equal(continuation ? 2 : 3, model.Entries.Length);
-        Assert.Single(model.VisibleEntries);
+        Assert.Equal(continuation ? 2 : 3, model.VisibleEntries.Length);
         Assert.StartsWith(raw, model.SelectedEntry!.RawText);
-        Assert.Equal("second", model.SearchText);
+        Assert.Empty(model.SearchText);
         Assert.Equal(settings, File.ReadAllBytes(Path.Combine(_directory, "settings.json")));
         Assert.Empty(model.AutoRefreshWarning);
     }
 
-    /// <summary>Following selects the newest matching entry, while zero matches clear selection.</summary>
+    /// <summary>Filtering pauses following; resuming clears the filter and follows the newest unfiltered entry.</summary>
     [Fact]
-    public async Task FollowNewestHonorsFiltersAndEmptyResults()
+    public async Task FilteringPausesFollowingAndResumeClearsFilters()
     {
         using LogViewModel model = await Open();
         model.FollowNewest = true;
         Assert.Contains("second", model.SelectedEntry!.Message);
         model.SearchText = "second";
+        Assert.False(model.AutoRefreshEnabled);
         File.AppendAllText(_path, Entry("second newest") + Entry("unmatched"));
         await model.CheckForUpdatesAsync();
-        Assert.Contains("second newest", model.SelectedEntry!.Message);
-        model.SearchText = "nothing matches";
-        File.AppendAllText(_path, Entry("another unmatched"));
+        Assert.Equal(2, model.Entries.Length);
+        model.AutoRefreshEnabled = true;
+        Assert.Empty(model.SearchText);
         await model.CheckForUpdatesAsync();
+        Assert.Contains("unmatched", model.SelectedEntry!.Message);
+        Assert.Equal(4, model.VisibleEntries.Length);
+        model.SearchText = "nothing matches";
+        Assert.False(model.AutoRefreshEnabled);
         Assert.Null(model.SelectedEntry);
-        Assert.Empty(model.VisibleEntries);
     }
 
     /// <summary>Ordinary same-size rewrites, truncation, and replacement replace content with a complete fresh parse.</summary>

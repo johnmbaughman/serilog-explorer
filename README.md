@@ -45,13 +45,21 @@ Each tab reads independently, with one read at a time per tab. Other tabs and Op
 ### Automatic updates and following
 
 - Enable **Auto-refresh** above a tab's grid to check its path about once per second. It starts off in every new tab. Background tabs keep checking independently; unchanged files are not reread. Closing a tab or the window stops its checks.
-- Updates preserve filters, the selected entry, and scroll position when possible. If replacement, truncation, or filtering removes that entry, the first matching entry is selected and the viewport is clamped to available content.
+- Setting or editing any filter pauses that tab's watching, including search, date/time bounds (even invalid input), and severity checkboxes. Clear filters and column-header ordering also pause active watching. A message explains the pause. Other tabs keep their own choices.
+- Enabling/resuming Auto-refresh clears search and both date/time bounds, clears validation and previous filter restrictions, restores **all six log levels**, and returns entries to source-file order. The separate Follow newest choice is retained.
+- Automatic updates preserve the selected entry and scroll position when possible. If replacement or truncation removes that entry, the first entry is selected and the viewport is clamped to available content.
 - Enable **Follow newest** separately to select and reveal the last matching entry after automatic updates. It starts off and is available while Auto-refresh is enabled. Turn it off to inspect earlier entries without automatic scrolling.
 - Automatic reads use the exact template definition already loaded, including temporary built-ins. Saved edits, renames, and deletions do not change an automatic read's format. **Refresh** still resolves the current saved definition and selects the first matching entry. Automatic reads do not rewrite recent history.
 - Missing, locked, or invalidly encoded files keep their last successful snapshot and show separate automatic-update feedback. Checking continues so a repaired/recreated file can recover automatically. Disable Auto-refresh to stop an in-flight automatic read; late results are ignored.
 - This is metadata polling plus complete snapshot rereads for small files. Growth, shrinkage, removal/reappearance, and ordinary same-size edits/replacements are detected using byte length and timestamps. Changes that preserve all observed metadata may be missed; use manual Refresh when needed. The reader follows the chosen path, so a rotated file under a different filename requires Open. Files remain in-memory snapshots rather than an incremental large-file tail index.
 
 See the [automatic-refresh plan](auto-refresh-plan.md) for the TailBlazer assessment, implementation stages, acceptance evidence, and queued date-picker work.
+
+### Column ordering
+
+Click **Timestamp**, **Level**, or **Message** to order ascending; click the same header again for descending and once more for source-file order. A different header starts ascending. Timestamp ordering uses the parsed wall-clock value without timezone conversion; Level uses Verbose through Fatal severity; Message compares complete text case-insensitively with ordinal rules. Equal keys keep source-file order.
+
+Choosing an ordering pauses active watching. Sorting preserves a visible selected entry and stays independent in each tab. Filters and manual Refresh retain the chosen ordering; enabling Auto-refresh clears filters, restores all log levels, and resets ordering to source-file order. See the [filter and ordering plan](filter-ordering-plan.md) for the current milestone.
 
 ### Open Log, templates, and recent history
 

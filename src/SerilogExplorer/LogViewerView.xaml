@@ -119,6 +119,8 @@
                        AutomationProperties.AutomationId="HistoryWarning" AutomationProperties.LiveSetting="Polite" />
             <TextBlock Text="{Binding AutoRefreshWarning}" Style="{StaticResource OptionalMessage}"
                        AutomationProperties.AutomationId="AutoRefreshWarning" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding WatchingPauseReason}" Style="{StaticResource OptionalMessage}"
+                       AutomationProperties.AutomationId="WatchingPauseReason" AutomationProperties.LiveSetting="Polite" />
             <TextBlock AutomationProperties.AutomationId="WarningSummary" Text="{Binding WarningSummary}"
                        Style="{StaticResource OptionalMessage}" />
         </StackPanel>
@@ -126,13 +128,13 @@
             <DataGrid x:Name="EntriesGrid" ItemsSource="{Binding VisibleEntries}" SelectedItem="{Binding SelectedEntry}"
                       AutomationProperties.AutomationId="EntriesGrid" AutomationProperties.Name="Log entries"
                       IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                      CanUserSortColumns="False" SelectionMode="Single" SelectionUnit="FullRow"
+                      CanUserSortColumns="True" Sorting="SortEntries" SelectionMode="Single" SelectionUnit="FullRow"
                       EnableRowVirtualization="True" EnableColumnVirtualization="True"
                       VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Timestamp" Binding="{Binding TimestampText}" Width="260" />
-                    <DataGridTextColumn Header="Level" Binding="{Binding Level}" Width="110" />
-                    <DataGridTextColumn Header="Message" Binding="{Binding Message, Converter={StaticResource MessagePreview}}" Width="*">
+                    <DataGridTextColumn Header="Timestamp" SortMemberPath="Timestamp" Binding="{Binding TimestampText}" Width="260" />
+                    <DataGridTextColumn Header="Level" SortMemberPath="Level" Binding="{Binding Level}" Width="110" />
+                    <DataGridTextColumn Header="Message" SortMemberPath="Message" Binding="{Binding Message, Converter={StaticResource MessagePreview}}" Width="*">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="TextTrimming" Value="CharacterEllipsis" />
