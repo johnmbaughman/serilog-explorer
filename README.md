@@ -171,6 +171,8 @@ Both seeded templates are tested using Serilog's actual formatter for all six se
 
 ## Reading colors
 
+**Formatted trace** shows the selected message with bold exception headings, emphasized application-like frames, subdued `System.`/`Microsoft.` frames, captured file/line references, and inner/async boundaries. Select text and copy normally. Frame categories use namespace heuristics, not assembly inspection. Unrecognized text stays plain; no source locations are inferred. **Entry details** retains the complete original message, and **Raw entry** retains the full original entry. Use those plain-text views when exact original line endings matter; rich-text copying can normalize paragraph/line endings.
+
 The Level column uses bold text and the approved severity colors. Defaults are hard-coded. To override them, edit `appsettings.json` beside the executable and restart:
 
 ```json

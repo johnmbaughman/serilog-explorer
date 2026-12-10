@@ -95,6 +95,7 @@ public sealed partial class WindowSmokeTests
                     window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                     Assert.Equal((Color)ColorConverter.ConvertFromString("#F87171"), Assert.IsType<SolidColorBrush>(severity.Foreground).Color);
                     ReadingPresentation.Apply(app.Resources, ReadingSettings.Default.Resolve(dark: false));
+                    VerifyFormattedTrace(window, viewModel.SelectedTab!);
                     viewModel.SelectedTab!.CycleSort(LogSortColumn.Timestamp);
                     window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                     Assert.Equal(System.ComponentModel.ListSortDirection.Ascending, grid.Columns[0].SortDirection);
@@ -242,7 +243,7 @@ public sealed partial class WindowSmokeTests
             && bounds.Bottom <= window.ActualHeight, $"{AutomationProperties.GetAutomationId(element)} is outside the minimum window bounds: {bounds}");
     }
 
-    private static void SaveMinimumLayout(Window window)
+    private static void SaveMinimumLayout(Window window, string fileName = "minimum-tabs.png")
     {
         // Render the WPF visual directly so desktop DPI/capture coordinates cannot crop the layout evidence.
         var bitmap = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
@@ -251,7 +252,7 @@ public sealed partial class WindowSmokeTests
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         string directory = System.IO.Path.Combine(AppContext.BaseDirectory, "artifacts", "layout");
         System.IO.Directory.CreateDirectory(directory);
-        using System.IO.FileStream file = System.IO.File.Create(System.IO.Path.Combine(directory, "minimum-tabs.png"));
+        using System.IO.FileStream file = System.IO.File.Create(System.IO.Path.Combine(directory, fileName));
         encoder.Save(file);
     }
 

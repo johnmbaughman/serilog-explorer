@@ -42,6 +42,8 @@ Read optional `Reading` configuration once at startup. Select a named scheme cas
 
 ### Stage 21 — Formatted trace with preserved originals
 
+**Implemented.** A separate selectable Formatted trace tab preserves Entry details and Raw entry. Seven new classification tests cover mixed line endings, Unicode, nested/async boundaries, captured source locations and malformed/unfamiliar text. WPF verifies original strings, semantic runs, selection clearing/restoration and minimum layout. A real-process desktop test initially exposed stale UI Automation text after replacing the rich document; retaining its text container fixes row-selection updates, and the scenario now passes. Framework/application categories are namespace heuristics, not assembly provenance. Rich-text copying may normalize line endings; original plain-text views remain available. Style-enforcer checked all 77 C# files, with known apparent-type/initializer/multiline-expression limitations. Full acceptance follows in Stage 22.
+
 Add a read-only selectable formatted trace view while keeping the complete original message and Raw entry available. Classify recognizable .NET exception headings, stack frames, file/line references, inner-exception markers and async boundaries conservatively; leave unfamiliar text readable and unchanged. Formatting is presentation only: do not mutate entries, infer missing source, reorder source lines, or change template parsing/filtering. Use theme-aware role brushes. Verify ordinary text, nested/async traces, malformed text, exact copy/original preservation, selection changes, minimum layout, and desktop flows; commit.
 
 ### Stage 22 — Reading acceptance
