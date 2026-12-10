@@ -60,6 +60,7 @@ public sealed partial class ShellTests
     [InlineData("SwitchToTab")]
     [InlineData("OpenAnotherTab")]
     [InlineData("CancelDuplicate")]
+    [InlineData("CloseDuplicate")]
     public void DuplicateAlertHonorsExplicitActions(string action)
     {
         RunScenario(nameof(DuplicateAlertHonorsExplicitActions) + "-" + action, false, (application, automation, window) =>
@@ -131,6 +132,35 @@ public sealed partial class ShellTests
             .FindAllDescendants(cf => cf.ByAutomationId("FileTab"))
             .Select(item => item.AsTabItem()).ToArray() ?? [];
 
+    /// <summary>Virtualized entry scroll position survives switching files, and Ctrl+W closes the selected file.</summary>
+    [Fact]
+    public void FileTabScrollPositionSurvivesSwitchAndControlWClosesTheActiveFile()
+    {
+        RunScenario(nameof(FileTabScrollPositionSurvivesSwitchAndControlWClosesTheActiveFile), false, (application, automation, window) =>
+        {
+            string first = Path.Combine(_applicationDirectory, "scroll.log");
+            string second = Path.Combine(_applicationDirectory, "short.log");
+            File.WriteAllText(first, string.Concat(Enumerable.Range(0, 400).Select(index => Entry($"scroll entry {index}"))));
+            File.WriteAllText(second, Entry("short file"));
+            OpenFile(application, automation, window, first);
+            WaitForStatus(window, "Entries: 400 / 400 | Warnings: 0");
+            var scroll = FindElement(window, "EntriesGrid").Patterns.Scroll.Pattern;
+            scroll.SetScrollPercent(-1, 50);
+            WaitUntil(() => scroll.VerticalScrollPercent.Value > 0);
+            double position = scroll.VerticalScrollPercent.Value;
+            OpenFile(application, automation, window, second);
+            WaitUntil(() => FindElement(window, "CurrentFilePath").Name == second);
+            FileTabItems(window)[0].Select();
+            WaitUntil(() => FindElement(window, "CurrentFilePath").Name == first);
+            Assert.InRange(FindElement(window, "EntriesGrid").Patterns.Scroll.Pattern.VerticalScrollPercent.Value,
+                position - 0.1, position + 0.1);
+            FindElement(window, "SearchText").Focus();
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_W);
+            WaitUntil(() => FileTabItems(window).Length == 1);
+            Assert.Equal(second, FindElement(window, "CurrentFilePath").Name);
+        });
+    }
+
     private static void CloseActiveFileTab(Window window)
     {
         int count = FileTabItems(window).Length;
@@ -146,7 +176,14 @@ public sealed partial class ShellTests
     private static void ChooseDuplicate(Application application, UIA3Automation automation, Window window, string action)
     {
         Window alert = FindDuplicate(application, automation, window);
-        FindElement(alert, action).AsButton().Invoke();
+        if (action == "CloseDuplicate")
+        {
+            alert.Patterns.Window.Pattern.Close();
+        }
+        else
+        {
+            FindElement(alert, action).AsButton().Invoke();
+        }
         WaitForOwnedWindowClosed(application, automation, window, "File already open");
     }
 }

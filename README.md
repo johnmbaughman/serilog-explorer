@@ -8,6 +8,8 @@ The initial working-viewer milestone passed acceptance on 2026-12-02: a Release 
 
 The template catalog/editor/history milestone passed acceptance on 2026-12-09: 234 Core/WPF tests and 24 desktop scenarios (258 distinct tests), with a Release build reporting zero warnings/errors. The [template formats plan](template-formats-plan.md) records the acceptance matrix, reproduction commands, and known limits.
 
+The multiple-file tab milestone passed acceptance on 2026-12-09: 242 Core/WPF tests and 31 desktop scenarios (273 distinct tests). See the [multiple-tabs plan](multiple-tabs-plan.md) for decisions, acceptance evidence, and remaining limits.
+
 ## Build, run, and test
 
 Requires Windows and the .NET 10 SDK with WPF build support (or Visual Studio with the .NET desktop development workload).

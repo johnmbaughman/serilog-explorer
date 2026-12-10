@@ -75,12 +75,16 @@ public sealed partial class ShellTests
             WaitForError(window);
             Assert.Contains("Use Open", FindElement(window, "LoadError").Name);
             Assert.Contains("Edited definition", FindElement(window, "EntryMessage").AsTextBox().Text);
-            CloseActiveFileTab(window);
             Window selection = OpenSelection(application, automation, window);
-            FindElement(selection, "OpenLogPath").AsTextBox().Text = path;
             Assert.False(FindElement(selection, "ConfirmOpenLog").IsEnabled);
             FindElement(selection, "OpenLogTemplate").AsComboBox().Select("Serilog Explorer");
             ConfirmSelection(application, automation, window, selection);
+            ChooseDuplicate(application, automation, window, "OpenAnotherTab");
+            WaitForError(window);
+            Assert.Contains("deleted", FindElement(window, "OpenError").Name);
+            Assert.Contains("Edited definition", FindElement(window, "EntryMessage").AsTextBox().Text);
+            CloseActiveFileTab(window);
+            OpenFile(application, automation, window, path);
             WaitForStatus(window, "Entries: 0 / 0 | Warnings: 1");
             FindElement(window, "UnrecognizedTab").AsTabItem().Select();
             Assert.Equal("edited " + DefaultEntry("Edited definition"), FindElement(window, "UnrecognizedText").AsTextBox().Text);

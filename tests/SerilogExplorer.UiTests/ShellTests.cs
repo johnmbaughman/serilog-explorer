@@ -495,7 +495,7 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
     private static AutomationElement FindElement(Window window, string automationId)
     {
         RetryResult<AutomationElement?> result = Retry.WhileNull(() => window.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
-            timeout: TimeSpan.FromSeconds(5), throwOnTimeout: true);
+            timeout: TimeSpan.FromSeconds(5), ignoreException: true, throwOnTimeout: true);
         return Assert.IsAssignableFrom<AutomationElement>(result.Result);
     }
 

@@ -6,7 +6,7 @@ using SerilogExplorer.Core;
 namespace SerilogExplorer.Tests;
 
 /// <summary>Tests window tab ownership, independent reads, duplicate decisions, and shutdown.</summary>
-public sealed class MainViewModelTests : IDisposable
+public sealed partial class MainViewModelTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "SerilogExplorer-workspace-" + Guid.NewGuid().ToString("N"));
     private readonly ViewerSettingsStore _store;

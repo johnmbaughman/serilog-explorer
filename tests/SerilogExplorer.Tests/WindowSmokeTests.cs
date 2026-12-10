@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Moq;
 using Serilog;
 using SerilogExplorer.Core;
@@ -58,6 +59,7 @@ public sealed class WindowSmokeTests
                     Find<TabItem>(window, "EntryDetailsTab").IsSelected = true;
                     window.Width = window.MinWidth;
                     window.Height = window.MinHeight;
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                     window.UpdateLayout();
                     Assert.Equal(760, window.ActualWidth);
                     Assert.Equal(600, window.ActualHeight);
@@ -80,6 +82,10 @@ public sealed class WindowSmokeTests
                     Assert.Equal(snapshot.Content.Entries[0].Message, message.SelectedText);
                     Assert.True(ApplicationCommands.Copy.CanExecute(null, message));
                     Assert.True(Find<TextBox>(window, "SearchText").Focusable);
+                    DataGrid grid = Find<DataGrid>(window, "EntriesGrid");
+                    Assert.Equal(3, grid.Columns.Count);
+                    Assert.All(grid.Columns, column => Assert.True(column.ActualWidth > 0, $"{column.Header} column has no width"));
+                    SaveMinimumLayout(window);
                     VerifyTemplateEditor(window);
                     VerifyOpenLogWindow(window, store);
                 }
@@ -215,5 +221,18 @@ public sealed class WindowSmokeTests
         Rect bounds = element.TransformToAncestor(window).TransformBounds(new Rect(element.RenderSize));
         Assert.True(bounds.Left >= 0 && bounds.Top >= 0 && bounds.Right <= window.ActualWidth
             && bounds.Bottom <= window.ActualHeight, $"{AutomationProperties.GetAutomationId(element)} is outside the minimum window bounds: {bounds}");
+    }
+
+    private static void SaveMinimumLayout(Window window)
+    {
+        // Render the WPF visual directly so desktop DPI/capture coordinates cannot crop the layout evidence.
+        var bitmap = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(window);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        string directory = System.IO.Path.Combine(AppContext.BaseDirectory, "artifacts", "layout");
+        System.IO.Directory.CreateDirectory(directory);
+        using System.IO.FileStream file = System.IO.File.Create(System.IO.Path.Combine(directory, "minimum-tabs.png"));
+        encoder.Save(file);
     }
 }
