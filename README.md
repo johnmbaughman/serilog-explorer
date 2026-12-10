@@ -6,6 +6,8 @@ See [the initial plan](initial-start-plan.md) for scope and acceptance criteria.
 
 The initial working-viewer milestone passed acceptance on 2026-12-02: a Release build with zero warnings/errors and 124 passing tests. The plan records the requirement-by-requirement evidence, reproduction commands, and remaining limits.
 
+The template catalog/editor/history milestone passed acceptance on 2026-12-09: 234 Core/WPF tests and 24 desktop scenarios (258 distinct tests), with a Release build reporting zero warnings/errors. The [template formats plan](template-formats-plan.md) records the acceptance matrix, reproduction commands, and known limits.
+
 ## Build, run, and test
 
 Requires Windows and the .NET 10 SDK with WPF build support (or Visual Studio with the .NET desktop development workload).

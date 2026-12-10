@@ -2,6 +2,8 @@
 
 Agreed feature plan, 2026-12-06. The initial viewer's Stages 1–5 are complete; this feature continues with Stages 6–10. Verify and commit each completed stage locally. Do not push unless requested.
 
+**Status, 2026-12-09: Stages 6–10 are complete and the template/catalog/history feature passed acceptance.** Results, coverage, and known limits are recorded under Stage 10 below.
+
 ## Outcome and boundaries
 
 Users manage named Serilog output templates, preview their output, and select a template when opening a log. The reader uses that selection immediately. Recent files remember their template; recent files and folders persist alongside the catalog.
@@ -182,6 +184,43 @@ The next planned task is Stage 10: complete feature acceptance and record remain
 ### Stage 10 — Acceptance verification
 
 Verify the complete editor-to-file-reading workflow using both defaults and representative supported edited templates. Run Release build, success/failure unit tests, and sequential WPF/FlaUI checks; review screenshots, keyboard access, few-MB behavior, settings contention, and data preservation. Record results and known limits. Commit locally without pushing.
+
+**Completed 2026-12-09.** This stage changes tests and acceptance documentation only. Product code and dependencies remain at Stage 9 behavior.
+
+Added four `TemplateAcceptanceRoundTripsPreviewThroughSavedSelectionAndRefresh` cases to exercise one continuous UI workflow: clone a saved definition, inspect the actual Serilog sample, save the draft, write that exact sample to a fixture log, select the saved definition in Open Log, read it, append another event, and Refresh. Two cases keep the exact seeded template text; two use supported edited layouts with escaped literal braces, full/abbreviated levels, both timestamp forms, plain/JSON Properties, and trace/span fields. Source-byte assertions verify that reading/refreshing does not alter the fixture log. The cases also verify saved history associations and optional rendered details.
+
+Keyboard proof in the new dialogs is behavioral: Tab from template text to the read-only sample, Alt+S to save, Esc to close the saved editor, Ctrl+O to open selection, Enter from the path input to accept the default Open button, and F5 to refresh. Existing checks additionally cover viewer/grid navigation, divider resizing, minimum layouts, and selectable text/Copy command availability without modifying the clipboard.
+
+The first full desktop gate exposed test-fixture contamination: the application output and cached AppUnderTest folder contained an existing runtime catalog with one recent file. Copying it into fresh fixtures invalidated the empty-catalog setup and the tests that expected empty initial history. The application correctly rejected the resulting dangling references. The fixture copier now excludes root `viewer-settings.json` and its companion/temporary files while preserving settings created by that fixture across process restarts. No saved runtime file was removed or reset. The initial full run passed 21/24 cases; its three failures all followed from that copied runtime state. The three affected cases passed together (`FixtureIsolation.trx`), and SHA-256 checks confirmed the pre-existing settings in both build folders remained unchanged; hashes are recorded in ignored `RuntimeSettingsHashes.json` files under the dated acceptance directories.
+
+Verification environment: Windows, .NET SDK **10.0.401**, .NET 10 runtime **10.0.16**. Release build passed with **zero warnings/errors**. All **234 Core/WPF tests passed** (`Core.trx`). All **four new round-trip cases passed** in a focused run (`RoundTrip.trx`); these are included in the full desktop suite, not additional distinct tests. The final full desktop gate passed all **24 scenarios**, with no failures or skips, on 2026-12-09 (`artifacts/acceptance/2026-12-09-stage10/UI-accepted.trx`). This gives **258 distinct passing tests** across the two projects. Core, focused round-trip, and fixture-isolation results are under ignored `artifacts/acceptance/2026-12-08-stage10/`. The final run also reconfirmed the existing keyboard, few-MB, failure/recovery, and real process-restart scenarios.
+
+Acceptance evidence:
+
+| Requirement | Evidence |
+| --- | --- |
+| Missing settings seed exactly two defaults; empty/corrupt data is preserved | `MissingFileSeedsDefaultsAndHasExactContract`, `EmptyCatalogRemainsEmpty`, invalid-document tests, and the startup/empty-catalog/temporary-choice desktop scenarios. |
+| Catalog and recent history persist, with correct naming/clone/reference rules | Store/editor tests, `OpenLogRestoresTemplateAndHistoryAfterProcessRestart`, rename/delete desktop checks, and the four new saved-template round trips. |
+| Cooperating writers cannot overwrite stale catalog edits; failed saves retain data and can retry | Independent-store stale-edit cases, lock contention, locked-destination/failed-commit cleanup tests, concurrent clone-name collision, and editor/history failure/retry desktop scenarios. |
+| Editor validates readable core layouts and uses real Serilog rendering | Compiler rejection/formatter-compatibility tests, exact preview-output tests, all twelve insertion variants, invalid-draft desktop checks, and keyboard save of real preview output. |
+| Both defaults and representative edited layouts read correctly through Open and Refresh | Four continuous editor/sample/save/open/refresh acceptance cases, both-format workflow tests, current-definition resolution, renamed/deleted association checks, and optional header detail inspection. |
+| Data, selection, filters, and file sharing remain intact | Parser/loader success/failure/cancellation/resource tests, unchanged-byte assertions, shared active-log reads, prior-snapshot/filter retention tests, and existing desktop recovery/filter scenarios. |
+| Keyboard access, readable layout, and few-MB behavior | New dialog keyboard assertions, viewer navigation/minimum-size tests, WPF minimum-layout/Copy checks, and the existing roughly two-MB/3,000-row virtualized-grid filtering/scrolling scenario. |
+| No deferred features or infrastructure added | Only the acceptance test file, fixture-copy isolation, and documentation are changed in Stage 10; no product changes or packages. |
+
+Visually reviewed current editor/sample and loaded-viewer captures for an edited layout: controls, sample placement, timestamps/offsets, level names, rows, counts, and raw multiline/exception text were readable. Long template/sample/raw lines use horizontal scrolling. The reviewed captures accompany `RoundTrip.trx`; full-run diagnostics are printed by the desktop tests.
+
+StyleEnforcer checked all **43 repository C# files**, with ReSharper skipped. Reports are under ignored `artifacts/style/stage10/`; the new acceptance file has no reported violations. Existing apparent-type `var`, multiline chain/argument spacing, and compact-initializer findings were reviewed against `.editorconfig` and the established tool limitations. .NET whitespace verification and Git whitespace checks pass. Some formatter workspace-load warnings remain informational; build/test results above are separate gates. Public/internal XML documentation is enforced by the build, and generated sources were not edited.
+
+Known limits remain unchanged: the documented readable subset of Serilog templates; literal delimiters/header-shaped message lines and message/exception boundaries can be ambiguous; optional fields remain rendered text rather than reconstructed property types; timestamp filtering uses exact wall-clock values; snapshots are in memory for files of a few MB and are best-effort during concurrent writes; invalid/incomplete encoding fails explicitly; the companion settings lock coordinates cooperating application instances, with only detected protection against external editors that ignore it; settings remain beside the executable and may require write access, with explicit temporary built-ins available for unavailable settings; diagnostics use Serilog's best-effort delivery. Desktop automation needs an unlocked interactive Windows session and can encounter UIA timing/input interference. No screen-reader audit, pixel-comparison test suite, clipboard read/write test, frame-rate benchmark, or disk-backed large-file proof is claimed. Live following, automatic detection, tabs/multiple files, JSON/CLEF, remote sources, export, and packaging remain deferred.
+
+Reproduction commands (run test projects sequentially; desktop automation used an unrestricted process for input access):
+
+```powershell
+dotnet build SerilogExplorer.slnx -c Release --no-restore
+dotnet test tests/SerilogExplorer.Tests -c Release --no-build --no-restore --logger "trx;LogFileName=Core.trx" --results-directory artifacts/acceptance/2026-12-08-stage10
+dotnet test tests/SerilogExplorer.UiTests -c Release --no-build --no-restore --logger "trx;LogFileName=UI-accepted.trx" --results-directory artifacts/acceptance/2026-12-09-stage10
+```
 
 ## Feature acceptance
 

@@ -388,7 +388,15 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
         {
             foreach (string sourceFile in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
             {
-                string destination = Path.Combine(_applicationDirectory, Path.GetRelativePath(sourceDirectory, sourceFile));
+                string relativePath = Path.GetRelativePath(sourceDirectory, sourceFile);
+                // Runtime catalog/history belongs to the launched instance, not the application binaries.
+                // Ignore stale copies too, so each fixture starts fresh while restarts keep its own saved state.
+                if (relativePath.Equals("viewer-settings.json", StringComparison.OrdinalIgnoreCase)
+                    || relativePath.StartsWith("viewer-settings.json.", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                string destination = Path.Combine(_applicationDirectory, relativePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 File.Copy(sourceFile, destination);
             }
