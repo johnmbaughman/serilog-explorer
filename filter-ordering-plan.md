@@ -22,6 +22,8 @@ Release Core/WPF build reported no warnings/errors. All **272 Core/WPF tests pas
 
 StyleEnforcer checked all **61 repository C# files**, with ReSharper skipped, under ignored `artifacts/style/stage17/`. New sorting implementations have no findings; remaining findings match established apparent-type `var`, compact-block/initializer, and multiline-spacing limitations. .NET whitespace verification and Git whitespace checks pass. Generated files were not edited. Stage 18 remains paused on the calendar presentation/range decisions; Stage 19 supplies the final combined desktop regression gate.
 
+The additional complete Stage 17 desktop regression gate passed all **34 scenarios**, with no failures or skips (`artifacts/acceptance/2026-12-09-stage17/Regression.trx`): **306 distinct passing tests** with Core/WPF. Existing template/editor/history, reading/failure/recovery, keyboard/minimum layout, multi-tab, and automatic-update scenarios remain passing after the new browsing contract. The calendar portion remains unimplemented pending the user's two presentation/range choices.
+
 ### Stage 18 — Log-aware date pickers
 
 After the calendar decisions are settled, add native WPF date pickers and log-range guidance, preserve exact timestamp editing and synchronization without spurious watch pauses during reads, and handle clearing/invalid/reversed/out-of-range/empty cases. Verify exact filter semantics, per-tab ranges, keyboard/minimum layout and desktop workflows; update usage and commit.
