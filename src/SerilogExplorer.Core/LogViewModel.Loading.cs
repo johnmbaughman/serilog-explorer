@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace SerilogExplorer.Core;
 
 /// <summary>Coordinates explicit Open requests, current-definition Refresh, and post-read history persistence.</summary>
-public sealed partial class MainViewModel
+public sealed partial class LogViewModel
 {
     private bool _historyRecorded;
     private bool CanOpen() => !IsBusy && !_disposed;

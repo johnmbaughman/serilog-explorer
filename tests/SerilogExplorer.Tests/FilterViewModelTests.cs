@@ -28,7 +28,7 @@ public sealed class FilterViewModelTests : IDisposable
     public async Task FilteringUpdatesCountsAndNotificationsWithoutChangingSnapshot()
     {
         LogSnapshot snapshot = FilterTestData.Snapshot();
-        using MainViewModel model = Create((_, _) => Task.FromResult(snapshot));
+        using LogViewModel model = Create((_, _) => Task.FromResult(snapshot));
         await model.OpenCommand.ExecuteAsync(null);
         var changes = new List<string?>();
         model.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
@@ -51,7 +51,7 @@ public sealed class FilterViewModelTests : IDisposable
     [Fact]
     public async Task SelectionIsPreservedWhileVisibleAndClearedWhenNothingMatches()
     {
-        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using LogViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
         model.SelectedEntry = model.Entries[2];
         LogEntry selected = model.SelectedEntry;
@@ -75,7 +75,7 @@ public sealed class FilterViewModelTests : IDisposable
     [Fact]
     public async Task LevelsBoundsAndSearchCombineAndClearRestoresAllControlsAndRows()
     {
-        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using LogViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
         foreach (LogLevelSelection level in model.Levels)
         {
@@ -105,7 +105,7 @@ public sealed class FilterViewModelTests : IDisposable
     [Fact]
     public async Task DeselectingAllLevelsIsAValidZeroMatchFilter()
     {
-        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using LogViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
         foreach (LogLevelSelection level in model.Levels)
         {
@@ -127,7 +127,7 @@ public sealed class FilterViewModelTests : IDisposable
     [InlineData(false)]
     public async Task InvalidInputRetainsLastValidResultsAndCorrectionAppliesCurrentControls(bool reversedRange)
     {
-        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using LogViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
         model.SearchText = "service.api";
         model.EndText = "2026/12/02 10:00:03";
@@ -151,7 +151,7 @@ public sealed class FilterViewModelTests : IDisposable
     public async Task FiltersSetBeforeOpenAndChangesDuringLoadingApplyToTheNewSnapshot()
     {
         var pending = new TaskCompletionSource<LogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using MainViewModel model = Create((_, _) => pending.Task);
+        using LogViewModel model = Create((_, _) => pending.Task);
         model.SearchText = "needle";
         Task operation = model.OpenCommand.ExecuteAsync(null);
         Assert.True(model.IsBusy);
@@ -174,7 +174,7 @@ public sealed class FilterViewModelTests : IDisposable
         LogSnapshot updated = FilterTestData.Snapshot(text: FilterTestData.Text
             + "[2026/12/02 10:00:02 Error] : New.Source : new entry\n");
         int loads = 0;
-        using MainViewModel model = Create((_, _) => Task.FromResult(++loads == 1 ? original : updated));
+        using LogViewModel model = Create((_, _) => Task.FromResult(++loads == 1 ? original : updated));
         await model.OpenCommand.ExecuteAsync(null);
         model.StartText = "2026/12/02 10:00:02";
         model.EndText = "2026/12/02 10:00:03";
@@ -199,7 +199,7 @@ public sealed class FilterViewModelTests : IDisposable
     public async Task OpenOrRefreshKeepsFiltersAndFailedReadsKeepTheFilteredView(bool openNew)
     {
         int loads = 0;
-        using MainViewModel model = Create((path, _) => ++loads == 2 ? throw new IOException("Read failed")
+        using LogViewModel model = Create((path, _) => ++loads == 2 ? throw new IOException("Read failed")
             : Task.FromResult(FilterTestData.Snapshot(path)));
         await model.OpenCommand.ExecuteAsync(null);
         model.SearchText = "beta";
@@ -225,7 +225,7 @@ public sealed class FilterViewModelTests : IDisposable
     public async Task WarningsAndUnrecognizedContentRemainAvailableWhenNoEntriesMatch()
     {
         LogSnapshot snapshot = FilterTestData.Snapshot(text: "unrecognized prefix\n" + FilterTestData.Text);
-        using MainViewModel model = Create((_, _) => Task.FromResult(snapshot));
+        using LogViewModel model = Create((_, _) => Task.FromResult(snapshot));
         await model.OpenCommand.ExecuteAsync(null);
 
         model.SearchText = "no matching entry";
@@ -238,7 +238,7 @@ public sealed class FilterViewModelTests : IDisposable
         Assert.Equal(snapshot.Content.OriginalText, model.Snapshot!.Content.OriginalText);
     }
 
-    private MainViewModel Create(Func<string, CancellationToken, Task<LogSnapshot>> loader)
+    private LogViewModel Create(Func<string, CancellationToken, Task<LogSnapshot>> loader)
         => new(_ => new("filter.log", CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])),
             (request, token) => loader(request.FilePath, token), _settingsStore, Mock.Of<ILogger>());
 
@@ -247,7 +247,7 @@ public sealed class FilterViewModelTests : IDisposable
     [Fact]
     public async Task NullFilterInputsNormalizeToEmptyAndRestoreUnrestrictedResults()
     {
-        using MainViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
+        using LogViewModel model = Create((_, _) => Task.FromResult(FilterTestData.Snapshot()));
         await model.OpenCommand.ExecuteAsync(null);
         model.SearchText = "needle";
         Assert.Equal(1, model.MatchingEntryCount);

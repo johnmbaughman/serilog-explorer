@@ -32,7 +32,7 @@ public sealed class WindowSmokeTests
                 string text = "[2026/12/02 10:00:00 Error] : Example.Source : Example failure" + Environment.NewLine
                     + "System.InvalidOperationException: Details" + Environment.NewLine + "   at Example.Method()" + Environment.NewLine;
                 var snapshot = new LogSnapshot("layout.log", text.Length, text.Length, new LogParser().Parse(text));
-                using var viewModel = new MainViewModel(_ => new("layout.log", CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])),
+                using var viewModel = new LogViewModel(_ => new("layout.log", CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])),
                     (_, _) => Task.FromResult(snapshot), store, Mock.Of<ILogger>());
                 var window = new MainWindow(viewModel, store);
                 try

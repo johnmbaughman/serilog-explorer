@@ -35,7 +35,7 @@ public partial class App : Application
             }
 
             var loader = new LogSnapshotLoader();
-            var viewModel = new MainViewModel(current => SelectLogFile(settingsStore, current), loader.LoadAsync, settingsStore, Log.ForContext<MainViewModel>());
+            var viewModel = new LogViewModel(current => SelectLogFile(settingsStore, current), loader.LoadAsync, settingsStore, Log.ForContext<LogViewModel>());
             MainWindow = new MainWindow(viewModel, settingsStore);
             MainWindow.Closed += (_, _) => viewModel.Dispose();
             MainWindow.Show();

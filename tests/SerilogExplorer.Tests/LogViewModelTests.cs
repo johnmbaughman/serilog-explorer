@@ -7,13 +7,13 @@ using SerilogExplorer.Core;
 namespace SerilogExplorer.Tests;
 
 /// <summary>Tests serialized file operations, displayed state, and command availability.</summary>
-public sealed class MainViewModelTests : IDisposable
+public sealed class LogViewModelTests : IDisposable
 {
     private readonly string _settingsDirectory = Path.Combine(Path.GetTempPath(), "SerilogExplorer-viewer-" + Guid.NewGuid().ToString("N"));
     private readonly ViewerSettingsStore _settingsStore;
 
     /// <summary>Creates isolated real settings for refresh resolution and post-read history transactions.</summary>
-    public MainViewModelTests()
+    public LogViewModelTests()
     {
         Directory.CreateDirectory(_settingsDirectory);
         _settingsStore = new(Path.Combine(_settingsDirectory, "settings.json"));
@@ -26,7 +26,7 @@ public sealed class MainViewModelTests : IDisposable
     [Fact]
     public void InitialStateIdentifiesApplicationAndDoesNotClaimAFileIsLoaded()
     {
-        using MainViewModel viewModel = Create(() => null, (_, _) => throw new InvalidOperationException());
+        using LogViewModel viewModel = Create(() => null, (_, _) => throw new InvalidOperationException());
 
         Assert.Equal("Serilog Explorer", viewModel.Title);
         Assert.Equal("No log file loaded", viewModel.Status);
@@ -43,7 +43,7 @@ public sealed class MainViewModelTests : IDisposable
     public async Task OpenPublishesSnapshotWarningsSelectionAndNotifications()
     {
         LogSnapshot snapshot = Snapshot("first.log", "unrecognized\n" + Entry("first") + Entry("second"));
-        using MainViewModel viewModel = Create(() => "first.log", (_, _) => Task.FromResult(snapshot));
+        using LogViewModel viewModel = Create(() => "first.log", (_, _) => Task.FromResult(snapshot));
         var changed = new List<string?>();
         viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
@@ -76,7 +76,7 @@ public sealed class MainViewModelTests : IDisposable
         var loads = new List<string>();
         LogSnapshot original = Snapshot("first.log", Entry("original"));
         LogSnapshot refreshed = Snapshot("first.log", Entry("new") + Entry("another"));
-        using MainViewModel viewModel = Create(() => { picks++; return "first.log"; }, (path, _) =>
+        using LogViewModel viewModel = Create(() => { picks++; return "first.log"; }, (path, _) =>
         {
             loads.Add(path);
             return Task.FromResult(loads.Count == 1 ? original : refreshed);
@@ -104,7 +104,7 @@ public sealed class MainViewModelTests : IDisposable
         LogSnapshot recovered = Snapshot(openNewFile ? "second.log" : "first.log", Entry("recovered"));
         int attempts = 0;
         int picks = 0;
-        using MainViewModel viewModel = Create(() => picks++ == 0 ? "first.log" : "second.log", (_, _) =>
+        using LogViewModel viewModel = Create(() => picks++ == 0 ? "first.log" : "second.log", (_, _) =>
         {
             attempts++;
             if (attempts == 2)
@@ -150,7 +150,7 @@ public sealed class MainViewModelTests : IDisposable
         bool fail = false;
         LogSnapshot snapshot = Snapshot("first.log", Entry("first"));
         int calls = 0;
-        using MainViewModel viewModel = Create(() => cancel ? null : "first.log", (_, _) =>
+        using LogViewModel viewModel = Create(() => cancel ? null : "first.log", (_, _) =>
         {
             calls++;
             return fail ? throw new IOException("Failure") : Task.FromResult(snapshot);
@@ -185,7 +185,7 @@ public sealed class MainViewModelTests : IDisposable
         var pending = new TaskCompletionSource<LogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
         int loads = 0;
         int picks = 0;
-        using MainViewModel viewModel = Create(() => { picks++; return "first.log"; }, (_, _) =>
+        using LogViewModel viewModel = Create(() => { picks++; return "first.log"; }, (_, _) =>
         {
             loads++;
             return pending.Task;
@@ -219,7 +219,7 @@ public sealed class MainViewModelTests : IDisposable
     [InlineData("not a supported entry", "No supported entries found", 1)]
     public async Task EmptyAndUnrecognizedSnapshotsHaveUsefulStates(string text, string description, int warnings)
     {
-        using MainViewModel viewModel = Create(() => "empty.log", (_, _) => Task.FromResult(Snapshot("empty.log", text)));
+        using LogViewModel viewModel = Create(() => "empty.log", (_, _) => Task.FromResult(Snapshot("empty.log", text)));
 
         await viewModel.OpenCommand.ExecuteAsync(null);
 
@@ -237,7 +237,7 @@ public sealed class MainViewModelTests : IDisposable
     [Fact]
     public async Task PickerFailureIsReportedAndCommandsRecover()
     {
-        using MainViewModel viewModel = Create(() => throw new InvalidOperationException("Dialog failed"), (_, _) => throw new InvalidOperationException());
+        using LogViewModel viewModel = Create(() => throw new InvalidOperationException("Dialog failed"), (_, _) => throw new InvalidOperationException());
 
         await viewModel.OpenCommand.ExecuteAsync(null);
 
@@ -256,7 +256,7 @@ public sealed class MainViewModelTests : IDisposable
     {
         var pending = new TaskCompletionSource<LogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken token = default;
-        MainViewModel viewModel = Create(() => "first.log", (_, cancellationToken) =>
+        LogViewModel viewModel = Create(() => "first.log", (_, cancellationToken) =>
         {
             token = cancellationToken;
             return pending.Task;
@@ -283,7 +283,7 @@ public sealed class MainViewModelTests : IDisposable
     {
         int attempts = 0;
         LogSnapshot snapshot = Snapshot("first.log", Entry("first"));
-        using MainViewModel viewModel = Create(() => "first.log", (_, _) => ++attempts == 1
+        using LogViewModel viewModel = Create(() => "first.log", (_, _) => ++attempts == 1
             ? Task.FromResult(snapshot) : Task.FromCanceled<LogSnapshot>(new CancellationToken(true)));
         await viewModel.OpenCommand.ExecuteAsync(null);
 
@@ -295,7 +295,7 @@ public sealed class MainViewModelTests : IDisposable
         Assert.True(viewModel.RefreshCommand.CanExecute(null));
     }
 
-    private MainViewModel Create(Func<string?> picker, Func<string, CancellationToken, Task<LogSnapshot>> loader)
+    private LogViewModel Create(Func<string?> picker, Func<string, CancellationToken, Task<LogSnapshot>> loader)
         => new(_ => picker() is { } path ? new(path, CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])) : null,
             (request, token) => loader(request.FilePath, token), _settingsStore, Mock.Of<ILogger>());
 
@@ -308,7 +308,7 @@ public sealed class MainViewModelTests : IDisposable
         var pending = new TaskCompletionSource<LogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
         int calls = 0;
         int picks = 0;
-        using MainViewModel viewModel = Create(() => { picks++; return "first.log"; }, (_, _) => ++calls == 1
+        using LogViewModel viewModel = Create(() => { picks++; return "first.log"; }, (_, _) => ++calls == 1
             ? Task.FromResult(original) : pending.Task);
         await viewModel.OpenCommand.ExecuteAsync(null);
         viewModel.SelectedEntry = original.Content.Entries[1];
@@ -335,7 +335,7 @@ public sealed class MainViewModelTests : IDisposable
     public async Task InitialLoadFailureKeepsEmptyStateAndAllowsNewOpen()
     {
         bool fail = true;
-        using MainViewModel viewModel = Create(() => "first.log", (_, _) => fail
+        using LogViewModel viewModel = Create(() => "first.log", (_, _) => fail
             ? throw new IOException("Initial read failed") : Task.FromResult(Snapshot("first.log", Entry("retry"))));
 
         await viewModel.OpenCommand.ExecuteAsync(null);

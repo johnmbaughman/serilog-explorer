@@ -7,8 +7,8 @@ using Serilog.Events;
 
 namespace SerilogExplorer.Core;
 
-/// <summary>Owns the displayed snapshot. Construct and execute commands on the UI thread.</summary>
-public sealed partial class MainViewModel : ObservableObject, IDisposable
+/// <summary>Owns one file viewer's snapshot, filters, selection, diagnostics, and read lifetime. Use it on the UI thread.</summary>
+public sealed partial class LogViewModel : ObservableObject, IDisposable
 {
     private readonly Func<LogSnapshot?, LogOpenRequest?> _selectLog;
     private readonly Func<LogOpenRequest, CancellationToken, Task<LogSnapshot>> _loadSnapshot;
@@ -24,7 +24,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <param name="loadSnapshot">Loads the selected immutable request using the supplied cancellation token.</param>
     /// <param name="settingsStore">Resolves current named definitions and records successful reads transactionally.</param>
     /// <param name="logger">Receives operation summaries and failures without logging individual displayed entries.</param>
-    public MainViewModel(Func<LogSnapshot?, LogOpenRequest?> selectLog,
+    public LogViewModel(Func<LogSnapshot?, LogOpenRequest?> selectLog,
         Func<LogOpenRequest, CancellationToken, Task<LogSnapshot>> loadSnapshot, ViewerSettingsStore settingsStore, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(selectLog);

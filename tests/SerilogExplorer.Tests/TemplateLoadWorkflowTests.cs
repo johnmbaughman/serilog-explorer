@@ -228,7 +228,7 @@ public sealed class TemplateLoadWorkflowTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _loader.LoadAsync(request, canceled.Token));
     }
 
-    private MainViewModel Create(Func<LogSnapshot?, LogOpenRequest?> selector)
+    private LogViewModel Create(Func<LogSnapshot?, LogOpenRequest?> selector)
         => new(selector, _loader.LoadAsync, _store, Mock.Of<ILogger>());
 
     /// <summary>Optional captured header values are exposed as rendered detail text after a selected-template load.</summary>
