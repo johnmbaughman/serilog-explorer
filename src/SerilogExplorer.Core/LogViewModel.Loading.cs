@@ -22,41 +22,69 @@ public sealed partial class LogViewModel
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync() => CanRefresh() ? ReadAsync(() => ResolveRefresh(Snapshot!)) : Task.CompletedTask;
 
-    private async Task<bool> ReadAsync(Func<LogOpenRequest> resolveRequest)
+    private async Task<bool> ReadAsync(Func<LogOpenRequest> resolveRequest, bool automatic = false,
+        CancellationToken cancellationToken = default, int autoGeneration = 0)
     {
         if (!CanRead())
         {
             return false;
         }
         IsBusy = true;
+        IsAutoRefreshing = automatic;
         string? path = Snapshot?.FilePath;
         try
         {
             LogOpenRequest request = resolveRequest();
             path = request.FilePath;
-            ErrorMessage = "";
-            LogSnapshot loaded = await _loadSnapshot(request, _lifetime.Token);
-            if (_disposed)
+            if (!automatic)
+            {
+                ErrorMessage = "";
+            }
+            LogSnapshot loaded = await _loadSnapshot(request, automatic ? cancellationToken : _lifetime.Token);
+            if (_disposed || (automatic && !CanPublishAutomatic(autoGeneration)))
             {
                 return false;
             }
+            LogEntry? previousSelection = SelectedEntry;
             Snapshot = loaded;
             ApplyFilters(resetSelection: true);
-            RecordHistory(loaded, request.IsTemporary);
-            _logger.Information("Loaded log snapshot {FilePath} with {TemplateName}: {EntryCount} entries, {WarningCount} warnings",
-                loaded.FilePath, loaded.Template.Name, Entries.Length, Diagnostics.Length);
+            AutoRefreshWarning = "";
+            if (automatic)
+            {
+                PreserveAutomaticSelection(previousSelection);
+            }
+            else
+            {
+                RecordHistory(loaded, request.IsTemporary);
+                _logger.Information("Loaded log snapshot {FilePath} with {TemplateName}: {EntryCount} entries, {WarningCount} warnings",
+                    loaded.FilePath, loaded.Template.Name, Entries.Length, Diagnostics.Length);
+            }
             return true;
         }
         catch (OperationCanceledException)
         {
-            if (!_disposed)
+            if (automatic)
+            {
+                if (CanPublishAutomatic(autoGeneration) && !cancellationToken.IsCancellationRequested)
+                {
+                    ReportAutomaticFailure(new OperationCanceledException("The automatic read was canceled."), path ?? "");
+                }
+            }
+            else if (!_disposed)
             {
                 ErrorMessage = "Loading was canceled. The displayed snapshot was kept.";
             }
         }
         catch (Exception exception)
         {
-            if (!_disposed)
+            if (automatic)
+            {
+                if (CanPublishAutomatic(autoGeneration))
+                {
+                    ReportAutomaticFailure(exception, path ?? "");
+                }
+            }
+            else if (!_disposed)
             {
                 ErrorMessage = path is null ? $"Could not load a log file. {exception.Message}"
                     : $"Could not load '{path}'. {exception.Message}";
@@ -65,6 +93,7 @@ public sealed partial class LogViewModel
         }
         finally
         {
+            IsAutoRefreshing = false;
             IsBusy = false;
         }
         return false;

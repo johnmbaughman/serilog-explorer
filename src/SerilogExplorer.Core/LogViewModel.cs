@@ -254,6 +254,8 @@ public sealed partial class LogViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        _autoGeneration++;
+        _automaticCancellation?.Cancel();
         _lifetime.Cancel();
         _lifetime.Dispose();
         foreach (LogLevelSelection level in Levels)

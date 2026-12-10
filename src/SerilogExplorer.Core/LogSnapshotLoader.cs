@@ -109,7 +109,11 @@ public sealed class LogSnapshotLoader
                 };
             }
 
-            return new(path, capturedLength, readLength, parsed) { Template = template.Definition };
+            return new(path, capturedLength, readLength, parsed)
+            {
+                Template = template.Definition,
+                FileStamp = before is null ? null : new(capturedLength, before.Created, before.Written)
+            };
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DecoderFallbackException or RegexMatchTimeoutException)
         {

@@ -12,6 +12,9 @@ public sealed record LogSnapshot(string FilePath, long CapturedByteLength, long 
 
     /// <summary>Gets whether an explicit temporary built-in selection was used, without a saved catalog association.</summary>
     public bool UsesTemporaryTemplate { get; init; }
+
+    /// <summary>Gets the metadata captured before reading, so changes during a read trigger another automatic check.</summary>
+    internal LogFileStamp? FileStamp { get; init; }
 }
 
 /// <summary>Reports a snapshot-read failure while retaining its file path and underlying cause.</summary>
