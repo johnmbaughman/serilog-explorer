@@ -40,6 +40,21 @@ All **260 Core/WPF tests passed** (`artifacts/acceptance/2026-12-09-stage15/Core
 
 Run Release build, sequential complete Core/WPF and desktop gates, inspect current layout artifacts, record the requirement evidence and practical limits, and commit. End at the agreed automatic snapshot-refresh slice; record larger tailing ideas separately.
 
+**Completed.** Release solution build passed with zero warnings/errors. All **260 Core/WPF tests** and all **33 desktop scenarios passed**, with no failures or skips: **293 distinct passing tests**. Evidence is under ignored `artifacts/acceptance/2026-12-09-stage16/Core.trx` and `UI.trx`. The two timed automatic-update workflows are included in the full desktop count. StyleEnforcer checked all **55 repository C# files**, with ReSharper skipped, under ignored `artifacts/style/stage16/`; findings match the established apparent-type `var`, compact-block/initializer, and multiline-spacing limitations. .NET whitespace verification and Git whitespace checks pass. The direct minimum-layout render was inspected with readable controls, grid columns, message text, and status. Generated files were not edited.
+
+| Requirement | Acceptance evidence |
+| --- | --- |
+| Per-tab opt-in, initially off | Desktop initial toggle state and independent background/foreground choices; new views start with no timer enabled |
+| Change detection without unnecessary reads | Captured-handle/path-stamp tests; unchanged-snapshot identity/read-count checks; append, continuation, truncation, replacement, and ordinary same-size rewrite cases |
+| Frozen template and untouched history | Automatic reads survive saved rename/deletion/corrupt settings with the loaded definition; temporary provenance and byte-for-byte settings preservation; manual Refresh still follows current catalog rules |
+| Retained selection and viewport | Core entry/content mapping and filters; real timed desktop append with retained selected entry and middle-of-file viewport |
+| Explicit following | Newest matching selection and no-match tests; desktop follow toggle reveals current/latest arriving entries |
+| Failure recovery | Real missing, locked, and invalidly encoded file tests; retained successful snapshots and separate warnings; desktop missing/reappearance while another tab continues updating |
+| Ownership and stopping | Same-tab manual/automatic overlap guard, duplicate check guard, disable, disable/re-enable, disposal, and loaders ignoring cancellation; existing multi-tab close/shutdown tests; desktop disabled-state observation across multiple intervals |
+| View lifecycle and usability | Timers/subscriptions released on tab/window closure; background views keep their own scheduling; WPF 760 × 600 readable-line/column checks and direct render; complete desktop regression gate |
+
+Practical limits remain explicit: approximately one-second polling, complete in-memory rereads of changed small files, metadata-preserving mutations may be missed, shared writers do not provide atomic snapshots, and rotation follows the selected path rather than discovering another filename. No upstream TailBlazer code, new dependency, settings migration, large-file index, or persisted watch preference was introduced. Filter-triggered pause/reset and column ordering are queued below and are not current behavior.
+
 ## Next planned work
 
 1. **Date pickers and filter/watch interaction** — requested 2026-12-09. Replace or supplement the current From/To text inputs with start/end date pickers whose relevant dates/range correlate with the loaded log entries, independently in each tab. Preserve the existing exact inclusive timestamp, fractional-second, offset, validation, and last-valid-filter behavior. **When filters are set, pause file watching; this applies to date pickers and every other filter control**, including search and severity choices. **Resuming watching clears all filters**: reset date/time bounds and search, restore all severity selections, and clear validation/last-valid filter restrictions. Before implementation, settle how picker selections combine with time/fractions/offsets, whether entry dates initialize/suggest/restrict the selectable range, and the pause trigger for invalid or cleared input. This is queued after automatic-refresh acceptance and is not implemented in Stages 14–16.
