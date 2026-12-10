@@ -20,9 +20,9 @@ Add per-tab pause feedback, cancel/suppress reads on filter/sort edits, reset al
 
 Release Core/WPF build reported no warnings/errors. All **272 Core/WPF tests passed** (`artifacts/acceptance/2026-12-09-stage17/Core-accepted.trx`). The real desktop header-cycle/pause/resume workflow passed (`Ordering-UI-accepted.trx`), proving all levels restored, invalid bounds cleared, source order restored, and automatic updates resumed. Tests include invalid sort keys, empty/disposed state, filter-driven cancellation with ignored-token late results after immediate resume, per-tab independence, stable ties, manual refresh, and WPF glyph reset. Initial new collection assertions accidentally compared immutable-array storage identity; changed to explicit entry sequence assertions. The first desktop sequence also set invalid input before a level edit, correctly retaining the previous valid predicate; reordered the scenario to establish the intended valid predicate before testing its invalid-state reset.
 
-StyleEnforcer checked all **61 repository C# files**, with ReSharper skipped, under ignored `artifacts/style/stage17/`. New sorting implementations have no findings; remaining findings match established apparent-type `var`, compact-block/initializer, and multiline-spacing limitations. .NET whitespace verification and Git whitespace checks pass. Generated files were not edited. Stage 18 remains paused on the calendar presentation/range decisions; Stage 19 supplies the final combined desktop regression gate.
+StyleEnforcer checked all **61 repository C# files**, with ReSharper skipped, under ignored `artifacts/style/stage17/`. New sorting implementations have no findings; remaining findings match established apparent-type `var`, compact-block/initializer, and multiline-spacing limitations. .NET whitespace verification and Git whitespace checks pass. Generated files were not edited. At Stage 17 completion, calendar presentation/range decisions were still pending; Stage 18 below records their resolution. Stage 19 supplies the final combined desktop regression gate.
 
-The additional complete Stage 17 desktop regression gate passed all **34 scenarios**, with no failures or skips (`artifacts/acceptance/2026-12-09-stage17/Regression.trx`): **306 distinct passing tests** with Core/WPF. Existing template/editor/history, reading/failure/recovery, keyboard/minimum layout, multi-tab, and automatic-update scenarios remain passing after the new browsing contract. The calendar portion remains unimplemented pending the user's two presentation/range choices.
+The additional complete Stage 17 desktop regression gate passed all **34 scenarios**, with no failures or skips (`artifacts/acceptance/2026-12-09-stage17/Regression.trx`): **306 distinct passing tests** with Core/WPF. Existing template/editor/history, reading/failure/recovery, keyboard/minimum layout, multi-tab, and automatic-update scenarios remain passing after the new browsing contract. At that point, the calendar portion was not yet implemented and awaited the user's two presentation/range choices.
 
 ### Stage 18 — Log-aware date pickers
 
@@ -37,6 +37,23 @@ StyleEnforcer checked all **67 repository C# files**, with ReSharper skipped, un
 ### Stage 19 — Acceptance
 
 Run Release build, sequential full Core/WPF and desktop gates, inspect direct WPF/desktop artifacts, record requirement evidence and limits, and commit. Stop after this agreed filter/date-picker/sorting slice.
+
+**Completed.** Release solution build passed with zero warnings/errors. All **293 Core/WPF tests** and all **36 desktop scenarios passed**, with no failures or skips: **329 distinct passing tests**. Evidence: ignored `artifacts/acceptance/2026-12-09-stage19/Core.trx` and `UI-accepted.trx`. StyleEnforcer checked all **67 repository C# files**, with ReSharper skipped, under ignored `artifacts/style/stage19/`. Findings match established apparent-type `var`, compact-block/initializer, and multiline-spacing limitations; .NET whitespace verification and Git whitespace checks pass. Generated sources were not edited. The minimum viewer and popup renders were inspected for readable fields, correctly positioned calendar icons, hour/minute-only controls, range guidance, and available actions.
+
+The first full desktop run passed 35/36 cases; one calendar scenario timed out in UI Automation while looking for the existing Open Log dialog, before reaching the new popup. The saved image/tree showed the initial empty viewer with no dialog. The identical scenario passed on focused recheck without product/test code changes (`Popup-recheck.trx`). The final full rerun passed 36/36 with no code changes. This observation does not establish the underlying cause of that intermittent opening failure.
+
+| Requirement | Evidence |
+| --- | --- |
+| Log-aware icon popup | Native WPF and desktop icon/open/draft checks; unsorted log-edge seeding, current-bound precedence, outside-range dates, per-tab full-snapshot range properties |
+| Simple time controls | 24 hour/60 minute source items in WPF; native desktop calendar/time selection and keyboard reach of hour 23/minute 59; no second/fraction controls |
+| Precision and invalid input | Minute-start and inclusive minute-end fractional boundaries, unchanged exact second/fraction/offset parsing, maximum/minimum representable dates, invalid and reversed bounds, invariant culture, last-valid-filter preservation |
+| Apply/cancel/clear | Draft-only changes leave filtering/watching untouched; explicit Apply pauses watching; Clear removes one bound; Cancel/Escape preserve values; native Popup handles outside dismissal |
+| Filter/watch reset | Search, both bounds, invalid inputs, every severity control, Clear filters, and sorting pause active watching; resume clears all predicates/validation, restores all six levels and source order; ignored-token late reads suppressed |
+| Column ordering | Stable parsed wall-clock/numeric severity/ordinal-insensitive text keys; ascending/descending/source cycle; source-order ties, visible selection, manual-refresh retention, invalid keys, empty/disposed state, glyph/reset proof |
+| Tab and lifecycle boundaries | Existing independent-tab/background/read cancellation proof plus new per-tab sorting/filter state and popup closure during view disposal |
+| Empty/unrecognized input | No default bound applied; explicit selected-template recognition guidance; current-date draft fallback without claiming the source lacks dates |
+
+No new dependency, settings schema migration, persistent browsing preferences, timezone conversion, large-file indexing, appearance mode, filter-field mapping, or template derivation is included. The queued next-work section below remains separate from this milestone.
 
 ## Queued next work
 

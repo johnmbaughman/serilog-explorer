@@ -12,7 +12,7 @@ The multiple-file tab milestone passed acceptance on 2026-12-09: 242 Core/WPF te
 
 Per-tab automatic refresh and Follow newest passed acceptance on 2026-12-09: 260 Core/WPF tests and 33 desktop scenarios (293 distinct tests), with a Release build reporting zero warnings/errors. The [automatic-refresh plan](auto-refresh-plan.md) records the TailBlazer assessment, evidence, limits, and next planned filter/date-picker/sorting work.
 
-The filter/watch pause-reset and column-ordering stage passed 272 Core/WPF tests and 34 desktop scenarios (306 distinct tests). The calendar-icon popup adds hour/minute bounds and log-range guidance; see the [filter and ordering plan](filter-ordering-plan.md) for its verification and the queued reading/theme/template work.
+The combined filter/watch reset, column-ordering, and calendar/time popup milestone passed acceptance on 2026-12-09: 293 Core/WPF tests and 36 desktop scenarios (329 distinct tests), with a clean Release build. See the [filter and ordering plan](filter-ordering-plan.md) for evidence, controls/precision rules, and queued reading/theme/template work.
 
 ## Build, run, and test
 
