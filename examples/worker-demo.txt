@@ -1,0 +1,5 @@
+[2026/12/10 14:00:00 Information] : Fulfilment.Worker : Worker started; waiting for orders.
+[2026/12/10 14:01:11 Debug] : Fulfilment.Worker : Order 1042 received from the queue.
+[2026/12/10 14:01:12 Information] : Fulfilment.Worker : Shipping label created for order 1042.
+[2026/12/10 14:04:31 Warning] : Fulfilment.Worker : Order 1043 requires manual review before dispatch.
+[2026/12/10 14:08:00 Information] : Fulfilment.Worker : Worker stopped cleanly.

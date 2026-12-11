@@ -1,0 +1,20 @@
+[2026/12/10 14:00:00 Information] : Checkout.Api : Checkout service started on port 5080.
+[2026/12/10 14:00:01 Verbose] : Checkout.Cache : Looking up the product catalog cache.
+[2026/12/10 14:00:02 Debug] : Checkout.Cache : Cache hit: 24 products loaded in 3 ms.
+[2026/12/10 14:01:10 Information] : Checkout.Orders : Order 1042 accepted for customer demo-17.
+[2026/12/10 14:02:15 Warning] : Checkout.Payments : Payment provider responded slowly; retrying order 1042.
+[2026/12/10 14:03:20 Information] : Checkout.Payments : Payment retry succeeded for order 1042.
+[2026/12/10 14:04:05 Error] : Checkout.Payments : Payment failed for order 1043.
+System.InvalidOperationException: The payment could not be completed.
+ ---> System.TimeoutException: The provider did not respond within 30 seconds.
+   at Checkout.Payments.PaymentClient.SendAsync() in C:\Demo\Checkout\PaymentClient.cs:line 87
+   at System.Threading.Tasks.Task.WaitAsync(CancellationToken cancellationToken)
+   --- End of inner exception stack trace ---
+   at Checkout.Orders.OrderService.SubmitAsync() in C:\Demo\Checkout\OrderService.cs:line 142
+--- End of stack trace from previous location ---
+   at Checkout.Api.OrderEndpoint.HandleAsync() in C:\Demo\Checkout\OrderEndpoint.cs:line 36
+[2026/12/10 14:04:30 Information] : Checkout.Orders : Order 1043 was queued for manual review.
+[2026/12/10 14:05:00 Debug] : Checkout.Health : Dependency health check completed in 12 ms.
+[2026/12/10 14:06:10 Warning] : Checkout.Inventory : Inventory refresh is delayed by 45 seconds.
+[2026/12/10 14:07:00 Fatal] : Checkout.Inventory : Inventory connection was lost; the worker is stopping.
+[2026/12/10 14:08:00 Information] : Checkout.Api : Checkout service stopped cleanly.
