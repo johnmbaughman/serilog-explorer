@@ -72,9 +72,11 @@ Stage 25 runs full sequential Core/WPF and desktop acceptance, reviews Light/Dar
 
 **Stage 25 complete.** Release solution build: zero warnings/errors. Full sequential acceptance: **335 Core/WPF + 40 desktop = 375 passing tests**, with no skips (`artifacts/acceptance/2026-12-10-stage25/Core.trx` and `UI.trx`). The desktop suite completed in 6m06s. Reviewed direct WPF renders for Light/Dark minimum layouts, formatted trace, template editor and calendar popup. All six default severity colors pass the actual selected-row contrast check in both modes. Style-enforcer checked all 86 C# files in Stage 24 and final touched files were rechecked; repository whitespace verification and diff checks pass. README covers current behavior and per-user paths. Real OS preference changes were not driven interactively; deterministic policy/notification handling, actual System startup/restarts and process shutdown were exercised.
 
-## Next template scope decision
+## Deferred template/filter-field work
 
-The reader already recognizes named `Timestamp` and `Level` roles. Its timestamp formats are currently limited to `yyyy/MM/dd HH:mm:ss` and `yyyy-MM-dd HH:mm:ss.fff zzz`. Before implementation, the user has been asked to choose between exposing/extending those existing roles and timestamp formats, or adding mappings from custom fields such as Date/Severity to date/severity roles. That decision remains pending. No additional field mapping or automatic derivation is implemented in this slice.
+The user explicitly left this item open until they have run the app long enough to understand what is needed. Do not implement role-display changes, additional timestamp formats, or custom field mappings based on the earlier alternatives. Revisit scope using their experience and examples when they are ready; no answer is currently required.
+
+The reader already recognizes named `Timestamp` and `Level` roles. Its timestamp formats are currently limited to `yyyy/MM/dd HH:mm:ss` and `yyyy-MM-dd HH:mm:ss.fff zzz`. No additional field mapping or automatic derivation is implemented in this slice.
 
 ## Design evidence
 
