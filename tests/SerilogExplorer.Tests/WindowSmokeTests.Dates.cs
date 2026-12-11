@@ -60,7 +60,7 @@ public sealed partial class WindowSmokeTests
         model.AutoRefreshEnabled = false;
     }
 
-    private static void SaveTimestampPopup(FrameworkElement panel)
+    private static void SaveTimestampPopup(FrameworkElement panel, string fileName = "timestamp-popup.png")
     {
         panel.UpdateLayout();
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(panel.ActualWidth), (int)Math.Ceiling(panel.ActualHeight),
@@ -70,7 +70,7 @@ public sealed partial class WindowSmokeTests
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         string directory = System.IO.Path.Combine(AppContext.BaseDirectory, "artifacts", "layout");
         System.IO.Directory.CreateDirectory(directory);
-        using System.IO.FileStream file = System.IO.File.Create(System.IO.Path.Combine(directory, "timestamp-popup.png"));
+        using System.IO.FileStream file = System.IO.File.Create(System.IO.Path.Combine(directory, fileName));
         encoder.Save(file);
     }
 }

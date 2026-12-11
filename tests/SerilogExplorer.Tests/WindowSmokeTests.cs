@@ -36,7 +36,10 @@ public sealed partial class WindowSmokeTests
                 var snapshot = new LogSnapshot("layout.log", text.Length, text.Length, new LogParser().Parse(text));
                 using var viewModel = new MainViewModel(_ => new("layout.log", CompiledLogTemplate.Compile(ViewerSettings.Defaults.Templates[1])),
                     _ => DuplicateFileChoice.Cancel, (_, _) => Task.FromResult(snapshot), store, Mock.Of<ILogger>());
-                var window = new MainWindow(viewModel, store);
+                var appearance = new AppearanceViewModel(AppearanceMode.Light,
+                    mode => AppearancePresentation.Apply(app.Resources, ReadingSettings.Default, AppearanceViewModel.UsesDarkPalette(mode, false)),
+                    mode => store.SetAppearance(mode), Mock.Of<ILogger>());
+                var window = new MainWindow(viewModel, store, appearance);
                 try
                 {
                     window.Show();
@@ -96,6 +99,7 @@ public sealed partial class WindowSmokeTests
                     Assert.Equal((Color)ColorConverter.ConvertFromString("#F87171"), Assert.IsType<SolidColorBrush>(severity.Foreground).Color);
                     ReadingPresentation.Apply(app.Resources, ReadingSettings.Default.Resolve(dark: false));
                     VerifyFormattedTrace(window, viewModel.SelectedTab!);
+                    VerifyAppearance(window, appearance, viewModel.SelectedTab!, store, directory);
                     viewModel.SelectedTab!.CycleSort(LogSortColumn.Timestamp);
                     window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                     Assert.Equal(System.ComponentModel.ListSortDirection.Ascending, grid.Columns[0].SortDirection);

@@ -19,7 +19,8 @@ public partial class MainWindow : Window
     /// <summary>Initializes the themed workspace and observes its tab ownership.</summary>
     /// <param name="viewModel">The window's file-tab and command owner.</param>
     /// <param name="settingsStore">The shared catalog transaction owner.</param>
-    public MainWindow(MainViewModel viewModel, ViewerSettingsStore settingsStore)
+    /// <param name="appearance">The application appearance selector, omitted by isolated non-appearance fixtures.</param>
+    public MainWindow(MainViewModel viewModel, ViewerSettingsStore settingsStore, AppearanceViewModel? appearance = null)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(settingsStore);
@@ -27,6 +28,9 @@ public partial class MainWindow : Window
         _viewModel = viewModel;
         _settingsStore = settingsStore;
         DataContext = viewModel;
+        AppearancePanel.DataContext = appearance;
+        AppearanceWarning.DataContext = appearance;
+        AppearancePanel.Visibility = appearance is null ? Visibility.Collapsed : Visibility.Visible;
         ((INotifyCollectionChanged)viewModel.Tabs).CollectionChanged += TabsChanged;
         viewModel.PropertyChanged += WorkspaceChanged;
         SynchronizeTabs();

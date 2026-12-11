@@ -12,6 +12,8 @@ At startup, create the per-user directory. If a destination exists, keep it verb
 
 The new application reads/writes only per-user files after migration. Older binaries retain their installation-side files; edits do not synchronize between versions. Rollback retains those originals. To transfer newer edits back, first back up both locations, close both versions, and manually copy the desired settings. No automatic destructive rollback is included.
 
+The subsequent appearance feature adds an optional `appearance` property. A pre-appearance build cannot read that new property; remove it from a backup copy when manually transferring newer catalog/history data to such a build. The retained original files require no changes for rollback.
+
 Verify exact-byte migration, destination precedence (including invalid data), repeated startup, no legacy catalog, exclusive source locks, failed publication without partial destinations, and successful retry. Redirect only launched test processes' `LOCALAPPDATA` into fixture-owned directories, keeping real user settings/logs untouched. Update desktop fixtures, verify actual migration/restart, run full sequential suites, repository style checks and Release build, update usage, and commit locally.
 
 ## Next

@@ -6,6 +6,8 @@
         WindowStartupLocation="CenterOwner" Style="{StaticResource MaterialDesignWindow}">
     <Window.Resources>
         <Style x:Key="CodeText" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Foreground}" />
+            <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Background}" />
             <Setter Property="FontFamily" Value="Consolas" />
             <Setter Property="AcceptsReturn" Value="True" />
             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />

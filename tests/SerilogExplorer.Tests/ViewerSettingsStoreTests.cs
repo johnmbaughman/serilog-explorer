@@ -26,7 +26,8 @@ public sealed class ViewerSettingsStoreTests : IDisposable
         ViewerSettings settings = _store.LoadOrCreate();
         Assert.Equal<LogTemplate>(ViewerSettings.Defaults.Templates, settings.Templates);
         using JsonDocument json = JsonDocument.Parse(File.ReadAllText(_path));
-        Assert.Equal(["templates", "history"], json.RootElement.EnumerateObject().Select(item => item.Name));
+        Assert.Equal(["appearance", "history", "templates"], json.RootElement.EnumerateObject().Select(item => item.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("Light", json.RootElement.GetProperty("appearance").GetString());
         Assert.Equal(["name", "template"], json.RootElement.GetProperty("templates")[0].EnumerateObject().Select(item => item.Name));
         Assert.Equal<LogTemplate>(settings.Templates, new ViewerSettingsStore(_path).LoadOrCreate().Templates);
         Assert.True(File.Exists(_path + ".lock"));

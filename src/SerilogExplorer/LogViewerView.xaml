@@ -30,6 +30,8 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="DetailText" TargetType="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Foreground}" />
+            <Setter Property="Background" Value="{DynamicResource MaterialDesign.Brush.Background}" />
             <Setter Property="IsReadOnly" Value="True" />
             <Setter Property="AcceptsReturn" Value="True" />
             <Setter Property="TextWrapping" Value="NoWrap" />
@@ -129,6 +131,7 @@
                                  ToolTip="Start of the selected minute. Typed seconds with optional fractions and offset stay exact. Blank means unrestricted." />
                         <Button Click="OpenFromTimestampPicker" Width="28" Height="28" Padding="4" HorizontalAlignment="Right"
                                 Style="{StaticResource MaterialDesignToolButton}" Opacity="0.55"
+                                Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
                                 ToolTip="Choose From date, hour and minute" AutomationProperties.AutomationId="OpenFromTimestampPicker"
                                 AutomationProperties.Name="Choose From date and time">
                             <materialDesign:PackIcon Kind="Calendar" Width="18" Height="18" />
@@ -143,6 +146,7 @@
                                  ToolTip="Includes the whole selected minute. Typed seconds with optional fractions and offset stay exact. Blank means unrestricted." />
                         <Button Click="OpenToTimestampPicker" Width="28" Height="28" Padding="4" HorizontalAlignment="Right"
                                 Style="{StaticResource MaterialDesignToolButton}" Opacity="0.55"
+                                Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
                                 ToolTip="Choose To date, hour and minute" AutomationProperties.AutomationId="OpenToTimestampPicker"
                                 AutomationProperties.Name="Choose To date and time">
                             <materialDesign:PackIcon Kind="Calendar" Width="18" Height="18" />
@@ -282,7 +286,8 @@
         <Popup x:Name="TimestampPickerPopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
                Opened="TimestampPickerOpened">
             <Border x:Name="TimestampPickerPanel" Width="330" Padding="12" BorderThickness="1" BorderBrush="Gray"
-                    Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
+                    Background="{DynamicResource MaterialDesign.Brush.Background}"
+                    TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
                     KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="TimestampPickerKeyDown"
                     AutomationProperties.AutomationId="TimestampPickerPanel">
                 <StackPanel>

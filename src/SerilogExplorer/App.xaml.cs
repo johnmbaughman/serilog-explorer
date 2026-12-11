@@ -1,5 +1,8 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
+using MaterialDesignThemes.Wpf;
+using Microsoft.Win32;
 using Serilog;
 using SerilogExplorer.Core;
 
@@ -8,6 +11,11 @@ namespace SerilogExplorer;
 /// <summary>Owns WPF startup, diagnostic logging, settings initialization, and orderly shutdown.</summary>
 public partial class App : Application
 {
+    private ReadingSettings _readingSettings = ReadingSettings.Default;
+    private AppearanceViewModel? _appearance;
+    private bool? _dark;
+    private bool _watchingSystem;
+
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -28,13 +36,14 @@ public partial class App : Application
             {
                 Log.ForContext<App>().Warning("{ReadingWarning}", warning);
             }
-            ReadingPresentation.Apply(Resources, reading.Settings.Resolve(dark: false));
+            _readingSettings = reading.Settings;
 
             Exception? settingsError = null;
             var settingsStore = new ViewerSettingsStore(paths.ViewerSettingsPath);
+            ViewerSettings settings = ViewerSettings.Defaults;
             try
             {
-                settingsStore.LoadOrCreate();
+                settings = settingsStore.LoadOrCreate();
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -45,9 +54,20 @@ public partial class App : Application
             var loader = new LogSnapshotLoader();
             var viewModel = new MainViewModel(current => SelectLogFile(settingsStore, current), ChooseDuplicate,
                 loader.LoadAsync, settingsStore, Log.ForContext<MainViewModel>());
-            MainWindow = new MainWindow(viewModel, settingsStore);
+            _appearance = new AppearanceViewModel(settings.Appearance, ApplyAppearance,
+                mode => settingsStore.SetAppearance(mode), Log.ForContext<AppearanceViewModel>());
+            MainWindow = new MainWindow(viewModel, settingsStore, _appearance);
             MainWindow.Closed += (_, _) => viewModel.Dispose();
             MainWindow.Show();
+            try
+            {
+                SystemEvents.UserPreferenceChanged += SystemPreferenceChanged;
+                _watchingSystem = true;
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or ExternalException)
+            {
+                Log.ForContext<App>().Warning(exception, "Windows appearance change notifications are unavailable");
+            }
             if (settingsError is not null)
             {
                 MessageBox.Show(MainWindow,
@@ -70,6 +90,30 @@ public partial class App : Application
         return dialog.ShowDialog() == true ? dialog.Request : null;
     }
 
+    private void ApplyAppearance(AppearanceMode mode)
+    {
+        bool? systemDark = mode == AppearanceMode.System ? Theme.GetSystemTheme() switch
+        {
+            BaseTheme.Dark => true,
+            BaseTheme.Light => false,
+            _ => null
+        } : null;
+        bool dark = AppearanceViewModel.UsesDarkPalette(mode, systemDark);
+        if (_dark != dark)
+        {
+            AppearancePresentation.Apply(Resources, _readingSettings, dark);
+            _dark = dark;
+        }
+    }
+
+    private void SystemPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (!Dispatcher.HasShutdownStarted)
+        {
+            Dispatcher.BeginInvoke(new Action(() => _appearance?.SystemAppearanceChanged()));
+        }
+    }
+
     private DuplicateFileChoice ChooseDuplicate(LogViewModel existing)
     {
         var dialog = new DuplicateFileWindow(existing) { Owner = MainWindow };
@@ -81,6 +125,12 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
+        if (_watchingSystem)
+        {
+            SystemEvents.UserPreferenceChanged -= SystemPreferenceChanged;
+            _watchingSystem = false;
+        }
+        _appearance = null;
         try
         {
             Log.ForContext<App>().Information("Application stopping with exit code {ExitCode}", e.ApplicationExitCode);

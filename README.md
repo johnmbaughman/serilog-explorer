@@ -173,6 +173,8 @@ Both seeded templates are tested using Serilog's actual formatter for all six se
 
 ## Reading colors
 
+The toolbar offers **Light**, **Dark**, and **System** appearance. Light is the default, including for older settings. The choice is saved in `%LOCALAPPDATA%\SerilogExplorer\viewer-settings.json`. System follows Windows application appearance and updates on preference notifications; if the preference cannot be read, it uses Light. Mode changes retain tabs, selection, filters, ordering, and watching state. A failed save leaves the selected appearance active for this session and shows feedback; fix the settings access problem, then choose another mode to save again. Native Windows dialogs keep their OS-managed appearance.
+
 **Formatted trace** shows the selected message with bold exception headings, emphasized application-like frames, subdued `System.`/`Microsoft.` frames, captured file/line references, and inner/async boundaries. Select text and copy normally. Frame categories use namespace heuristics, not assembly inspection. Unrecognized text stays plain; no source locations are inferred. **Entry details** retains the complete original message, and **Raw entry** retains the full original entry. Use those plain-text views when exact original line endings matter; rich-text copying can normalize paragraph/line endings.
 
 The Level column uses bold text and the approved severity colors. Defaults are hard-coded. To override them, edit `%LOCALAPPDATA%\SerilogExplorer\appsettings.json` and restart:
@@ -186,7 +188,7 @@ The Level column uses bold text and the approved severity colors. Defaults are h
 }
 ```
 
-Merge this section into the existing root object, retaining `Serilog`. Names and color roles are case-insensitive. Colors accept `#RGB` or `#RRGGBB`. Supported roles are `verbose`, `debug`, `information`, `warning`, `error`, `fatal`, `exception`, `applicationFrame`, `frameworkFrame`, and `sourceLocation`. Omitted roles keep built-in defaults; a selected scheme overrides both palette variants. The application currently uses Light appearance; appearance modes are queued separately.
+Merge this section into the existing root object, retaining `Serilog`. Names and color roles are case-insensitive. Colors accept `#RGB` or `#RRGGBB`. Supported roles are `verbose`, `debug`, `information`, `warning`, `error`, `fatal`, `exception`, `applicationFrame`, `frameworkFrame`, and `sourceLocation`. Omitted roles keep built-in defaults; a selected scheme overrides both palette variants. Base defaults follow the active Light/Dark mode; selected scheme overrides stay unchanged across modes.
 
 Unknown roles and invalid colors are ignored with diagnostic log warnings. Missing or ambiguous selected schemes use defaults. The application does not rewrite configuration or watch it for changes. This reading fallback does not change the existing startup requirement for valid logging configuration. There is no color settings dialog.
 

@@ -22,6 +22,9 @@ public sealed record ViewerHistory(ImmutableArray<RecentLogFile> Files, Immutabl
 /// <param name="History">The recent file and folder selections.</param>
 public sealed record ViewerSettings(ImmutableArray<LogTemplate> Templates, ViewerHistory History)
 {
+    /// <summary>Gets the remembered appearance; older documents retain the original Light default without rewriting.</summary>
+    public AppearanceMode Appearance { get; init; } = AppearanceMode.Light;
+
     /// <summary>Gets the two initial templates and empty history used only when the settings file is missing.</summary>
     public static ViewerSettings Defaults { get; } = new(
         [new("Serilog default", "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}"),

@@ -23,6 +23,8 @@ public sealed class FormattedTraceBox : RichTextBox
         FontSize = 14;
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+        SetResourceReference(BackgroundProperty, "MaterialDesign.Brush.Background");
+        SetResourceReference(ForegroundProperty, "MaterialDesign.Brush.Foreground");
         RenderTrace();
     }
 
@@ -47,6 +49,7 @@ public sealed class FormattedTraceBox : RichTextBox
         }
         // Retain the text container so existing UI Automation text providers observe selection changes.
         Document.PagePadding = new Thickness(8);
+        Document.SetResourceReference(TextElement.ForegroundProperty, "MaterialDesign.Brush.Foreground");
         Document.Blocks.Clear();
         Document.Blocks.Add(paragraph);
     }

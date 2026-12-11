@@ -42,6 +42,18 @@ public sealed class ViewerSettingsStore
     /// <exception cref="IOException">The lock, read, or atomic save failed; the operation may be retried.</exception>
     public ViewerSettings LoadOrCreate() => Transact(null);
 
+    /// <summary>Saves only appearance while retaining the latest catalog and history under their shared lock.</summary>
+    /// <param name="appearance">The supported mode to persist in per-user settings.</param>
+    /// <returns>The current settings with the appearance choice saved.</returns>
+    public ViewerSettings SetAppearance(AppearanceMode appearance)
+    {
+        if (!Enum.IsDefined(appearance))
+        {
+            throw new ArgumentOutOfRangeException(nameof(appearance));
+        }
+        return Transact(settings => settings with { Appearance = appearance });
+    }
+
     /// <summary>Adds a template after trimming its name and rechecking catalog invariants under the settings lock.</summary>
     /// <param name="template">The new name and output text; an existing name cannot be reused ignoring case.</param>
     /// <returns>The latest settings with the new template saved.</returns>
@@ -230,6 +242,10 @@ public sealed class ViewerSettingsStore
 
     private static void Validate(ViewerSettings settings)
     {
+        if (!Enum.IsDefined(settings.Appearance))
+        {
+            throw new InvalidDataException("Settings appearance must be Light, Dark, or System.");
+        }
         if (settings.Templates.IsDefault || settings.History is null ||
             settings.History.Files.IsDefault || settings.History.Folders.IsDefault)
         {
