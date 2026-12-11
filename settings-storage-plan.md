@@ -16,4 +16,4 @@ Verify exact-byte migration, destination precedence (including invalid data), re
 
 ## Next
 
-The user approved `src/icon/serilogexplorer.ico` as the executable/window icon; integrate it next. Appearance implementation becomes Stage 24 and acceptance Stage 25 in [reading-improvements-plan.md](reading-improvements-plan.md). Light remains the default; the toolbar choice will persist in per-user viewer settings.
+The user-approved `src/icon/serilogexplorer.ico` is now embedded in the executable and used by the main window. Its six sizes are 16, 24, 32, 48, 64, and 256 pixels. The WPF smoke test passes with the embedded resource, and extraction of the built executable's 32-pixel icon matches the source pixel-for-pixel. Appearance implementation becomes Stage 24 and acceptance Stage 25 in [reading-improvements-plan.md](reading-improvements-plan.md). Light remains the default; the toolbar choice will persist in per-user viewer settings.
