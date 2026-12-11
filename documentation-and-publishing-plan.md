@@ -1,5 +1,9 @@
 # Documentation and single-file publishing
 
+## Stage 31 — README log-search logo
+
+**Complete.** Replace only the README artwork at `docs/images/serilogexplorer.png` with the author's supplied `Glossy Blue Log File Search Icon.png`, unchanged. The existing README image reference already uses this path. The new logo shows a blue folder, document, magnifier, and `.log` label, with no needle or thread. Update artwork descriptions to distinguish it from the unchanged blue-folder/silver-needle application ICO. Retain generation history without treating a shared theme as proof of copying protected expression. Preserve the author's separate README text edits outside this commit. Validation passes source-copy equality, PNG chunk integrity, the existing README image reference, and 27 local notice/image-document links. All 88 repository C# style reports match the prior unchanged-source baseline. Refresh the companion legal archive. The published EXE checksum is unchanged; no executable rebuild or runtime test rerun is needed for this documentation asset change.
+
 ## Stage 30 — Blue artwork revision
 
 **Complete.** Install the author's supplied `SerilogExplorer-Blue.ico` and `Folder with Needle and Magnifying Glass.png` unchanged as the application icon and README illustration. The blue folder, silver needle, upright document, and magnifier replace the yellow/red composition and remove its thread and spool. Update the current artwork descriptions while retaining the stated Serilog-reference generation history. The visual review finds greater distinction in silhouette, color, and composition; it does not establish legal clearance or independent creation. Preserve the author's separate README text edits outside this commit.
