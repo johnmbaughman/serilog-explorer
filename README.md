@@ -192,6 +192,18 @@ Only supported plain-text Serilog layouts are recognized. The app does not curre
 | **Ctrl+Tab** / **Ctrl+Shift+Tab** | Move to the next / previous file tab. |
 | **Ctrl+C** | Copy selected text from a detail view. |
 
+## License and acknowledgements
+
+Serilog Explorer's original code is licensed under the [MIT License](LICENSE). Third-party code and artwork retain their own licenses and ownership.
+
+[Serilog](https://serilog.net/) is copyright **Serilog Contributors** and is provided under the [Apache License, Version 2.0](licenses/Apache-2.0.txt). The Serilog components used here remain the work of their respective contributors; this project does not claim ownership of Serilog.
+
+Thanks also to CommunityToolkit.Mvvm, Material Design in XAML, Microsoft.Xaml.Behaviors.Wpf, the .NET/WPF contributors, and the font and icon contributors. The [third-party notices](THIRD-PARTY-NOTICES.md) list the shipped components and link their complete license texts.
+
+The README logo and application icon combine adapted Serilog needle-and-thread imagery with a screenshot of a Microsoft Windows folder icon. Serilog's [upstream credits](https://github.com/serilog/serilog#readme) identify **Kenneth Appiah** as the artist whose work that logo is derived from. Windows artwork remains Microsoft's. Permission for that artwork must be resolved, or the Windows-derived image replaced, before public distribution; the MIT license does not cover those underlying rights.
+
+Serilog Explorer is an independent project. No affiliation with, sponsorship by, or endorsement from the Serilog project is claimed. Apache 2.0 does not grant general trademark rights. See [Serilog notices and attribution](SERILOG-NOTICES.md) for component details, artwork credits, and redistribution terms.
+
 ## More detail
 
 - [Templates and supported layouts](docs/templates.md)

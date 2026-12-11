@@ -1,5 +1,7 @@
 # Usage-guide screenshots
 
+The separate `serilogexplorer.png` README logo and application icon were composed by the project author from adapted Serilog needle-and-thread imagery and a screenshot of a Microsoft Windows folder icon. Upstream Serilog credits its logo as derived from work by Kenneth Appiah; the Windows artwork remains Microsoft's. See [Serilog attribution](../../SERILOG-NOTICES.md) and [third-party notices](../../THIRD-PARTY-NOTICES.md) for ownership, modification details, and the unresolved permission for Windows-derived artwork before public distribution.
+
 These are captures of the application's real WPF views, using the fictional [checkout](../../examples/checkout-demo.txt) and [worker](../../examples/worker-demo.txt) logs. The final captures use isolated fixture settings and the production resource dictionary. They show the client area without operating-system window chrome. Displayed `C:\Logs` and `C:\Demo` paths are illustrative; no personal logs or private paths are included.
 
 | Image | State to reproduce |

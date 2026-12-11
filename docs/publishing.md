@@ -18,6 +18,16 @@ artifacts\publish\win-x64\SerilogExplorer.exe
 
 Copy that EXE wherever you want to try it. You do not need to copy DLLs, `appsettings.json`, or the build output folder beside it. The sample logs are optional files for exploring the viewer, not application dependencies.
 
+When redistributing the application, also provide `LICENSE`, `THIRD-PARTY-NOTICES.md`, `SERILOG-NOTICES.md`, and the complete `licenses/` directory. The single-file format describes runtime dependencies; accompanying legal materials are still required. The [third-party inventory](../THIRD-PARTY-NOTICES.md) covers the included libraries, runtimes, fonts, and icons. **Resolve permission for the Windows-derived logo/icon, or replace that artwork, before public distribution.** These documentation additions do not rebuild or change the previously published EXE.
+
+To collect the legal materials into a companion archive from the repository root:
+
+```powershell
+Compress-Archive -Path LICENSE,THIRD-PARTY-NOTICES.md,SERILOG-NOTICES.md,licenses -DestinationPath artifacts/publish/SerilogExplorer-legal.zip -Force
+```
+
+Keep its extracted files with a distribution so the relative links between notices and license texts work. Recheck the inventory against the published dependency manifest after changing package or runtime versions. This legal-materials archive does not include the application and does not resolve artwork permissions.
+
 The [publish profile](../src/SerilogExplorer/Properties/PublishProfiles/Windows-x64.pubxml) bundles native libraries, embeds debug information, and leaves trimming disabled for WPF/configuration compatibility. It currently selects the .NET/WPF 10.0.16 runtime packs. The JSON dependency is explicitly patched to System.Text.Json 11.0.1. Recheck dependency/runtime advisories when refreshing those versions; rebuilding a self-contained EXE is how its included runtime gets updated.
 
 ## Try it in Windows Sandbox

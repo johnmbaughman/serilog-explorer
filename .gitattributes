@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Retain third-party license and notice files byte-for-byte, including line endings.
+licenses/*.txt -text
