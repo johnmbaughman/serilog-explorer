@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <None Include="../../src/SerilogExplorer/appsettings.json" Link="Fixtures/appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/SerilogExplorer/SerilogExplorer.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 

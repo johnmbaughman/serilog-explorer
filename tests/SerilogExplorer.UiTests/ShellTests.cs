@@ -383,9 +383,12 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
     private void RunScenario(string scenario, bool malformedConfiguration,
         Action<Application, UIA3Automation, Window>? exercise = null, bool malformedSettings = false, Action? beforeStart = null)
     {
-        string sourceDirectory = Path.Combine(AppContext.BaseDirectory, "AppUnderTest");
+        string? applicationOverride = Environment.GetEnvironmentVariable("SERILOG_EXPLORER_UI_APP_DIRECTORY");
+        string sourceDirectory = string.IsNullOrWhiteSpace(applicationOverride)
+            ? Path.Combine(AppContext.BaseDirectory, "AppUnderTest") : Path.GetFullPath(applicationOverride);
+        output.WriteLine("Application source: " + sourceDirectory);
         Assert.True(File.Exists(Path.Combine(sourceDirectory, "SerilogExplorer.exe")),
-            "Build the UI test project before running it; AppUnderTest must contain the application.");
+            "The application-under-test directory must contain SerilogExplorer.exe: " + sourceDirectory);
 
         // Copy once per fixture so scenarios that restart the process keep their actual saved settings.
         if (!File.Exists(Path.Combine(_applicationDirectory, "SerilogExplorer.exe")))

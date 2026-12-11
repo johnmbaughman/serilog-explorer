@@ -22,6 +22,8 @@ public sealed partial class ShellTests
         }, beforeStart: () =>
         {
             File.WriteAllText(Path.Combine(_applicationDirectory, "viewer-settings.json"), legacy);
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "appsettings.json"),
+                Path.Combine(_applicationDirectory, "appsettings.json"), overwrite: true);
             originalConfiguration = File.ReadAllText(Path.Combine(_applicationDirectory, "appsettings.json"));
         });
 

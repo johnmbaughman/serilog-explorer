@@ -10,7 +10,7 @@ You can compare files in separate tabs, watch a file for updates, and switch bet
 
 ## Start here
 
-If you have a packaged `SerilogExplorer.exe`, open it to launch the app.
+If you have a packaged `SerilogExplorer.exe`, open it to launch the app. The Windows x64 single-file build includes its runtime; you do not need to install .NET separately. See [standalone publishing and Windows Sandbox](docs/publishing.md) to build or try that version.
 
 To run from this repository, use Windows with the **.NET 10 SDK** and WPF build support installed. From the repository folder:
 
@@ -103,7 +103,7 @@ The popup shows the earliest and latest timestamps recognized in the loaded log 
 
 **From** includes the start of the chosen minute. **To** includes the whole chosen minute. For example, To `14:04` includes `14:04:59.9999999`.
 
-You can also type bounds as `yyyy/MM/dd HH:mm` or `yyyy-MM-dd HH:mm`. Typed seconds, optional fractional seconds, and an optional signed offset are supported when you need exact bounds. Those second-level bounds stay exact rather than expanding to a whole minute. Comparison uses the clock time written in the log, without converting between time zones.
+You can also type bounds as `yyyy/MM/dd HH:mm` or `yyyy-MM-dd HH:mm`. Typed seconds, optional fractional seconds, and an optional signed offset are supported when you need exact bounds. Those second-level bounds stay exact rather than expanding to a whole minute. Applying a calendar selection replaces a typed bound with the chosen minute-level value. Comparison uses the clock time written in the log, without converting between time zones.
 
 If a date is invalid or From is later than To, a message appears and the last valid filters stay applied. Correct the input or choose **Clear filters**. If no timestamps were recognized, the popup explains that; it does not prove that the source file contains no dates.
 
@@ -163,7 +163,7 @@ Paste that path into File Explorer's address bar to find them.
 | `appsettings.json` | Manual reading-color schemes and diagnostic logging configuration. |
 | `logs\SerilogExplorer-yyyyMMdd.log` | The viewer's own daily diagnostic logs. |
 
-On the first launch using per-user storage, legacy settings beside the executable are copied only if the corresponding per-user file is missing. Originals are retained. Existing per-user files always take priority, and later builds do not replace your active settings. See the [storage record](settings-storage-plan.md) for migration and rollback details.
+On the first launch using per-user storage, legacy settings beside the executable are copied only if the corresponding per-user file is missing. Originals are retained. With no legacy configuration, the EXE supplies embedded defaults for a fresh profile. Existing per-user files always take priority, and later builds do not replace your active settings. See the [storage record](settings-storage-plan.md) for migration and rollback details.
 
 ## If something looks wrong
 
@@ -195,3 +195,4 @@ Only supported plain-text Serilog layouts are recognized. The app does not curre
 - [Templates and supported layouts](docs/templates.md)
 - [Appearance and manual color schemes](docs/appearance.md)
 - [Build, test, Core API, and design records](docs/development.md)
+- [Standalone publishing and Windows Sandbox](docs/publishing.md)

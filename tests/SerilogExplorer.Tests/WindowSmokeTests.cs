@@ -23,10 +23,9 @@ public sealed partial class WindowSmokeTests
         {
             string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SerilogExplorer-smoke-" + Guid.NewGuid().ToString("N"));
             System.IO.Directory.CreateDirectory(directory);
-            var app = new App();
+            Application app = WpfTestApplication.Create();
             try
             {
-                app.InitializeComponent();
                 ReadingPresentation.Apply(app.Resources, ReadingSettings.Default.Resolve(dark: false));
                 var store = new ViewerSettingsStore(System.IO.Path.Combine(directory, "settings.json"));
                 Assert.Throws<ArgumentNullException>(() => new MainWindow(null!, store));

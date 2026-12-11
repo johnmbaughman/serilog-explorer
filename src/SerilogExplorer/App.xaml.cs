@@ -26,7 +26,8 @@ public partial class App : Application
             string? localData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
             ApplicationPaths paths = ApplicationPaths.Prepare(AppContext.BaseDirectory,
                 string.IsNullOrWhiteSpace(localData)
-                    ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) : localData);
+                    ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) : localData,
+                OpenDefaultConfiguration);
             Log.Logger = ApplicationLogging.Create(
                 paths.ConfigurationPath, paths.LogDirectory);
             Log.ForContext<App>().Information("Application starting. Diagnostic logs: {LogDirectory}", paths.LogDirectory);
@@ -83,6 +84,10 @@ public partial class App : Application
             Shutdown(1);
         }
     }
+
+    private static Stream OpenDefaultConfiguration()
+        => typeof(App).Assembly.GetManifestResourceStream("SerilogExplorer.DefaultAppSettings.json")
+            ?? throw new InvalidDataException("The built-in application configuration could not be loaded.");
 
     private LogOpenRequest? SelectLogFile(ViewerSettingsStore store, LogSnapshot? current)
     {

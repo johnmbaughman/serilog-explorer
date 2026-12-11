@@ -11,6 +11,8 @@ dotnet build SerilogExplorer.slnx -c Release
 dotnet run --project src/SerilogExplorer -c Release
 ```
 
+To create the self-contained Windows x64 EXE, use the [publishing guide](publishing.md). It also documents the isolated local smoke check and the separate Windows Sandbox check.
+
 Runtime configuration lives under `%LOCALAPPDATA%\SerilogExplorer`, independently of the working directory. Read the [usage guide](../README.md#settings-and-diagnostic-logs) before changing settings. Packaged defaults seed a missing user configuration; later builds do not replace an existing user copy.
 
 ## Run tests
@@ -68,6 +70,7 @@ User instructions and repository conventions are in [AGENTS.md](../AGENTS.md). T
 | Filters, ordering, and calendar | [Filtering and ordering](../filter-ordering-plan.md) |
 | Colors, traces, and appearance | [Reading improvements](../reading-improvements-plan.md) |
 | Per-user storage and icon | [Settings storage](../settings-storage-plan.md) |
+| Usage guide and standalone delivery | [Documentation and publishing](../documentation-and-publishing-plan.md) |
 
 Template/filter-field changes remain deferred while the user gains experience with the app. Automatic template identification/derivation is also unimplemented; do not present either as available behavior.
 

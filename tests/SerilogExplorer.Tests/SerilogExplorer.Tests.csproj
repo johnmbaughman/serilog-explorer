@@ -19,6 +19,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <None Include="../../src/SerilogExplorer/appsettings.json" Link="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../../src/SerilogExplorer/App.xaml" LogicalName="SerilogExplorer.Tests.AppResources.xaml" />
   </ItemGroup>
 
   <ItemGroup>

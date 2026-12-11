@@ -72,6 +72,7 @@ Generated\ Files/
 TestResult.xml
 nunit-*.xml
 
+
 # Approval Tests result files
 *.received.*
 
@@ -499,3 +500,6 @@ CodeCoverage/
 TestResult.xml
 nunit-*.xml
 
+
+# Reproducible local publish settings; this profile contains no credentials.
+!src/SerilogExplorer/Properties/PublishProfiles/Windows-x64.pubxml

@@ -127,6 +127,72 @@ public sealed class ApplicationPathsTests : IDisposable
         Assert.Empty(Directory.GetFiles(UserDirectory, "*.tmp"));
     }
 
+    /// <summary>A single-file deployment seeds user configuration from its owned embedded stream only once.</summary>
+    [Fact]
+    public void EmbeddedSeedIsUsedOnlyWhenBothConfigurationFilesAreMissing()
+    {
+        File.Delete(Path.Combine(Installation, "appsettings.json"));
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes("{\"Reading\":{\"colorScheme\":\"Embedded\"}}");
+        var seed = new MemoryStream(bytes);
+        ApplicationPaths paths = ApplicationPaths.Prepare(Installation, LocalData, () => seed);
+        Assert.Equal(bytes, File.ReadAllBytes(paths.ConfigurationPath));
+        Assert.False(seed.CanRead);
+        Assert.False(File.Exists(Path.Combine(Installation, "appsettings.json")));
+        File.WriteAllText(paths.ConfigurationPath, "preserved user edit");
+        ApplicationPaths.Prepare(Installation, LocalData, () => throw new InvalidOperationException("Existing user settings must win."));
+        Assert.Equal("preserved user edit", File.ReadAllText(paths.ConfigurationPath));
+    }
+
+    /// <summary>Existing legacy configuration is preferred and never bypassed by an embedded fallback after a read failure.</summary>
+    [Fact]
+    public void LegacyConfigurationWinsAndLockedLegacyDoesNotUseFallback()
+    {
+        string source = Path.Combine(Installation, "appsettings.json");
+        using (var held = new FileStream(source, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Throws<IOException>(() => ApplicationPaths.Prepare(Installation, LocalData,
+                () => throw new InvalidOperationException("An unreadable legacy file must not be replaced with defaults.")));
+        }
+        ApplicationPaths paths = ApplicationPaths.Prepare(Installation, LocalData,
+            () => throw new InvalidOperationException("The legacy file takes priority."));
+        Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(paths.ConfigurationPath));
+    }
+
+    /// <summary>A partial embedded-resource read never publishes incomplete configuration, and a later retry succeeds.</summary>
+    [Fact]
+    public void FailedEmbeddedReadCleansTemporaryFileAndAllowsRetry()
+    {
+        File.Delete(Path.Combine(Installation, "appsettings.json"));
+        Assert.Throws<IOException>(() => ApplicationPaths.Prepare(Installation, LocalData, () => new BrokenSeedStream()));
+        Assert.False(File.Exists(Path.Combine(UserDirectory, "appsettings.json")));
+        Assert.Empty(Directory.GetFiles(UserDirectory, "*.tmp"));
+        ApplicationPaths paths = ApplicationPaths.Prepare(Installation, LocalData,
+            () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes("complete seed")));
+        Assert.Equal("complete seed", File.ReadAllText(paths.ConfigurationPath));
+    }
+
+    /// <summary>Concurrent single-file launches publish a complete embedded seed without overwriting a winner.</summary>
+    [Fact]
+    public async Task ConcurrentEmbeddedSeedsKeepOneCompleteConfiguration()
+    {
+        File.Delete(Path.Combine(Installation, "appsettings.json"));
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(new string('x', 100_000));
+        ApplicationPaths[] results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+            ApplicationPaths.Prepare(Installation, LocalData, () => new MemoryStream(bytes)))));
+        Assert.All(results, paths => Assert.Equal(bytes, File.ReadAllBytes(paths.ConfigurationPath)));
+        Assert.Empty(Directory.GetFiles(UserDirectory, "*.tmp"));
+    }
+
+    private sealed class BrokenSeedStream : MemoryStream
+    {
+        /// <inheritdoc />
+        public override void CopyTo(Stream destination, int bufferSize)
+        {
+            destination.Write([1, 2, 3]);
+            throw new IOException("The fixture seed failed after a partial read.");
+        }
+    }
+
     /// <summary>Removes only this fixture's temporary installation and user profile.</summary>
     public void Dispose() => Directory.Delete(_root, true);
 }

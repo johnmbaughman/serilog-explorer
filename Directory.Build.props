@@ -3,4 +3,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PublishProfile)' == 'Windows-x64'">
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
 </Project>

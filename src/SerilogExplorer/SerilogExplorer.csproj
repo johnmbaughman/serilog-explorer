@@ -11,7 +11,8 @@
 
   <ItemGroup>
     <Resource Include="..\icon\serilogexplorer.ico" Link="Assets\SerilogExplorer.ico" />
-    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="appsettings.json" LogicalName="SerilogExplorer.DefaultAppSettings.json" />
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <ItemGroup>
