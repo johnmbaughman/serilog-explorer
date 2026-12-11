@@ -18,7 +18,7 @@ artifacts\publish\win-x64\SerilogExplorer.exe
 
 Copy that EXE wherever you want to try it. You do not need to copy DLLs, `appsettings.json`, or the build output folder beside it. The sample logs are optional files for exploring the viewer, not application dependencies.
 
-When redistributing the application, also provide `LICENSE`, `THIRD-PARTY-NOTICES.md`, `SERILOG-NOTICES.md`, and the complete `licenses/` directory. The single-file format describes runtime dependencies; accompanying legal materials are still required. The [third-party inventory](../THIRD-PARTY-NOTICES.md) covers the included libraries, runtimes, fonts, and icons. **Resolve permission for the Windows-derived logo/icon, or replace that artwork, before public distribution.** These documentation additions do not rebuild or change the previously published EXE.
+When redistributing the application, also provide `LICENSE`, `THIRD-PARTY-NOTICES.md`, `SERILOG-NOTICES.md`, and the complete `licenses/` directory. The single-file format describes runtime dependencies; accompanying legal materials are still required. The [third-party inventory](../THIRD-PARTY-NOTICES.md) covers the included libraries, runtimes, fonts, and icons, including the replacement artwork's Serilog reference history. Confirm applicable artwork permissions before public distribution. Rebuild the EXE after replacing the icon; updating a file in the repository does not change an already published application.
 
 To collect the legal materials into a companion archive from the repository root:
 

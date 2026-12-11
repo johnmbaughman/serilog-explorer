@@ -1,6 +1,6 @@
 # Serilog notices and attribution
 
-This document covers the Serilog components and Serilog-derived imagery used by Serilog Explorer. See [third-party notices](THIRD-PARTY-NOTICES.md) for the complete shipped dependency inventory, other licenses, and the Windows artwork permission issue.
+This document covers the Serilog components and Serilog-referenced imagery used by Serilog Explorer. See [third-party notices](THIRD-PARTY-NOTICES.md) for the complete shipped dependency inventory, other licenses, and replacement-artwork provenance.
 
 ## Project and upstream ownership
 
@@ -31,7 +31,7 @@ The **Serilog** name and upstream logo identify the supported logging project. R
 
 Serilog's [official README](https://github.com/serilog/serilog#readme), also included in the Serilog 4.4.1 package, credits its needle-and-thread logo as a derivative of work by **[Kenneth Appiah](https://www.kensets.com/)**.
 
-Serilog Explorer's README logo (`docs/images/serilogexplorer.png`) and application icon (`src/icon/serilogexplorer.ico`) were composed by the project author from a screenshot of a Microsoft Windows folder icon and Serilog needle-and-thread imagery. This composition is a modification for Serilog Explorer, not an unmodified upstream logo. The adaptation does not claim ownership of the underlying upstream artwork, and the project's MIT license does not by itself grant additional rights in that artwork or branding. Microsoft's folder artwork is credited to Microsoft Corporation; its reuse permission has not been established. See the linked third-party notices before public distribution.
+The replacement application icon (`src/icon/serilogexplorer.ico`) and matching supplied README illustration (`docs/images/serilogexplorer.png`) depict a folder, log document, magnifier, needle, and thread spool. The author described ChatGPT generation using the Serilog logo as a reference, followed by iterations to distinguish the design. The folder was requested in text rather than supplied as a Windows screenshot for that generation. This replaces the earlier screenshot-based composition. The reference history is retained; generation, recoloring, and changed composition do not establish permission to use underlying reference artwork. The project's MIT license does not by itself grant additional rights in upstream artwork or branding. Confirm applicable permissions before public distribution.
 
 ## Redistribution
 

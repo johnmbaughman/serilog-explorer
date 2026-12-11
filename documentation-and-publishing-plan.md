@@ -1,5 +1,13 @@
 # Documentation and single-file publishing
 
+## Stage 29 — Supplied replacement application icon
+
+The author supplied `SerilogExplorer.ico` on 2026-12-10. Replace `src/icon/serilogexplorer.ico` byte-for-byte with that asset; the existing executable and WPF window resource references already use this path. The ICO contains ten 32-bit PNG images: 16, 20, 24, 32, 40, 48, 64, 96, 128, and 256 pixels square. Inspect the supplied artwork and retain its generation/reference history in the notices. The earlier Windows-screenshot provenance applies to the replaced composition, not the stated source of the generated replacement folder. The Serilog reference history remains documented without claiming legal clearance.
+
+The single-file Windows-x64 publish succeeds. All ten supplied icon image payloads occur unchanged in the published executable. The publish directory still contains exactly one EXE: 150,515,390 bytes, SHA-256 `F73E6D2847CB91DAA17165A377EB58C2C5E4EED4AD169FBB7343F8A9EC7F5168`. The isolated two-launch smoke check passes fresh-profile seeding, native bundle loading, preservation of edited settings, and clean exits. Evidence: `artifacts/package-smoke/5188d081504a4671abddf1b4feecd93d/result.json`. Refresh the companion legal archive for the replacement provenance. The author's concurrent README and PNG changes are preserved outside this implementation commit.
+
+No C# behavior changed; full runtime regression suites were not repeated for an icon replacement. All 88 C# files were checked with StyleEnforcer; its pre-existing apparent-type, compact-block, spacing, and using-order diagnostics were reviewed without unrelated source edits. All 35 local links in the changed documentation resolve, and published dependency versions match the existing attribution inventory. Clean Windows Sandbox testing remains with the user.
+
 ## Stage 28 — Third-party attribution
 
 **Attribution documentation complete; artwork permission remains open.** Inventory the 20 library packages and two runtime packs from the published Windows-x64 dependency manifest. Retain complete upstream licenses and notices for Serilog, CommunityToolkit, Material Design in XAML, Microsoft libraries, and .NET/WPF/Windows Forms, with bundled Roboto font and Pictogrammers icon credits. Record source versions and license provenance, distinguish development tools from shipped dependencies, and document how to accompany the single-file EXE with legal materials. Original project MIT terms remain unchanged.
