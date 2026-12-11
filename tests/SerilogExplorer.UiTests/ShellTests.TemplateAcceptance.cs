@@ -51,7 +51,7 @@ public sealed partial class ShellTests
             // Exercise the real WPF access key from the read-only sample, rather than invoking the Save command directly.
             Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.KEY_S);
             WaitUntil(() => FindElement(editor, "TemplateList").IsEnabled);
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             Assert.Contains(ReadSettings(settingsPath)["templates"]!.AsArray(), item =>
                 item!["name"]!.GetValue<string>() == cloneName && item["template"]!.GetValue<string>() == definition);
             Keyboard.Type(VirtualKeyShort.ESCAPE);

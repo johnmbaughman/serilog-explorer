@@ -120,7 +120,9 @@ Each UI scenario writes its result and best-effort `window.png` and `automation.
 
 ## Template catalog and editor
 
-The template catalog is stored in `viewer-settings.json` beside the executable. A missing file is initialized with **Serilog default** and **Serilog Explorer** templates and empty file/folder history. Existing files, including intentionally empty catalogs, are preserved. Invalid settings produce a warning while the existing viewer remains usable. The [template formats plan](template-formats-plan.md) records implementation and verification status.
+The template catalog and recent-path history are stored in `%LOCALAPPDATA%\SerilogExplorer\viewer-settings.json`. A missing file is initialized with **Serilog default** and **Serilog Explorer** templates and empty file/folder history. Existing files, including intentionally empty catalogs, are preserved. Invalid settings produce a warning while the existing viewer remains usable. The [template formats plan](template-formats-plan.md) records implementation and verification status.
+
+On the first launch using per-user storage, existing `viewer-settings.json` and `appsettings.json` beside the executable are copied only when the corresponding per-user destination is missing. Originals are retained. Existing per-user files always win, even if invalid; repair them at the per-user location. If migration cannot copy a file, startup reports the error and leaves the source intact so you can resolve the access problem and retry. The packaged `appsettings.json` supplies initial defaults, but later builds do not replace the active user copy. Installation-side copies and older application versions do not synchronize later edits. The [storage plan](settings-storage-plan.md) describes preservation and rollback.
 
 The Core settings store supports adding, editing, renaming, deleting, and preparing unsaved template clones. Rename/delete operations maintain history associations; successful-open history can retain the latest 20 files and 20 folders. Each transaction reads current data under an exclusive companion `.lock` handle and saves through an atomic replacement. Stale template edits and failed saves preserve existing data. External programs that ignore the companion lock can still race a replacement; detected changes are rejected.
 
@@ -173,7 +175,7 @@ Both seeded templates are tested using Serilog's actual formatter for all six se
 
 **Formatted trace** shows the selected message with bold exception headings, emphasized application-like frames, subdued `System.`/`Microsoft.` frames, captured file/line references, and inner/async boundaries. Select text and copy normally. Frame categories use namespace heuristics, not assembly inspection. Unrecognized text stays plain; no source locations are inferred. **Entry details** retains the complete original message, and **Raw entry** retains the full original entry. Use those plain-text views when exact original line endings matter; rich-text copying can normalize paragraph/line endings.
 
-The Level column uses bold text and the approved severity colors. Defaults are hard-coded. To override them, edit `appsettings.json` beside the executable and restart:
+The Level column uses bold text and the approved severity colors. Defaults are hard-coded. To override them, edit `%LOCALAPPDATA%\SerilogExplorer\appsettings.json` and restart:
 
 ```json
 "Reading": {
@@ -190,7 +192,7 @@ Unknown roles and invalid colors are ignored with diagnostic log warnings. Missi
 
 ## Application logs
 
-Diagnostic files are written to `%LOCALAPPDATA%\SerilogExplorer\logs\SerilogExplorer-yyyyMMdd.log`, independently of the working directory. The application loads `appsettings.json` from its executable directory. That configuration is copied on build and publish; its file-sink `path` must be a file name, which startup resolves into the user log directory.
+Diagnostic files are written to `%LOCALAPPDATA%\SerilogExplorer\logs\SerilogExplorer-yyyyMMdd.log`, independently of the working directory. The application loads `%LOCALAPPDATA%\SerilogExplorer\appsettings.json`; its file-sink `path` must be a file name, which startup resolves into the user log directory. The process's `LOCALAPPDATA` environment folder is used, falling back to the Windows known folder when absent. Desktop tests redirect it only in their launched child process to keep test settings and logs isolated.
 
 Logs roll daily, permit shared file access, include source context, and flush on orderly shutdown. The configured template is:
 

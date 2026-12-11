@@ -20,7 +20,7 @@ public sealed partial class ShellTests
             File.WriteAllText(logPath, Entry("Displayed snapshot stays unchanged"));
             OpenFile(application, automation, window, logPath);
             WaitForStatus(window, "Entries: 1 / 1 | Warnings: 0");
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             JsonNode settings = JsonNode.Parse(File.ReadAllText(settingsPath))!;
             string originalName = settings["templates"]![0]!["name"]!.GetValue<string>();
             string originalText = settings["templates"]![0]!["template"]!.GetValue<string>();
@@ -42,6 +42,8 @@ public sealed partial class ShellTests
             template.Text = "";
             FindElement(editor, "TemplateComponents").AsComboBox().Select(0);
             InvokeEditor(editor, "InsertComponent");
+            // UI Automation invokes the click asynchronously; wait for its observable result.
+            WaitUntil(() => template.Text == "{Timestamp:yyyy/MM/dd HH:mm:ss}");
             Assert.Equal("{Timestamp:yyyy/MM/dd HH:mm:ss}", template.Text);
             template.Text = "UI " + originalText;
             WaitUntil(() => FindElement(editor, "SaveTemplate").IsEnabled);
@@ -84,7 +86,7 @@ public sealed partial class ShellTests
     {
         RunScenario(nameof(TemplateEditorRetainsDraftOnSaveFailureAndRetries), false, (application, automation, window) =>
         {
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             Window editor = OpenTemplateEditor(application, automation, window);
             InvokeEditor(editor, "CloneTemplate");
             FindElement(editor, "TemplateName").AsTextBox().Text = "Retry draft";
@@ -111,7 +113,7 @@ public sealed partial class ShellTests
     {
         RunScenario(nameof(TemplateEditorReportsInvalidSettingsAndReloadsAfterRepair), false, (application, automation, window) =>
         {
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             Window editor = OpenTemplateEditor(application, automation, window);
             Assert.False(FindElement(editor, "AddTemplate").IsEnabled);
             Assert.NotEmpty(FindElement(editor, "TemplateError").Name);
@@ -130,7 +132,7 @@ public sealed partial class ShellTests
     {
         RunScenario(nameof(TemplateEditorProtectsUnsavedDraftOnClose), false, (application, automation, window) =>
         {
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             byte[] before = File.ReadAllBytes(settingsPath);
             Window editor = OpenTemplateEditor(application, automation, window);
             InvokeEditor(editor, "AddTemplate");

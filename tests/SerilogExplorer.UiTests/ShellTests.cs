@@ -22,13 +22,16 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
     private readonly string _applicationDirectory = Path.Combine(
         Path.GetTempPath(), "SerilogExplorer.UiTests", Guid.NewGuid().ToString("N"));
 
+    private string LocalDataDirectory => Path.Combine(_applicationDirectory, "LocalAppData");
+    private string UserSettingsDirectory => Path.Combine(LocalDataDirectory, "SerilogExplorer");
+
     /// <summary>Verifies: shell displays initial state and closes normally.</summary>
     [Fact]
     public void ShellDisplaysInitialStateAndClosesNormally()
     {
         RunScenario(nameof(ShellDisplaysInitialStateAndClosesNormally), false, (_, _, _) =>
         {
-            using JsonDocument settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(_applicationDirectory, "viewer-settings.json")));
+            using JsonDocument settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(UserSettingsDirectory, "viewer-settings.json")));
             Assert.Equal(2, settings.RootElement.GetProperty("templates").GetArrayLength());
             Assert.Empty(settings.RootElement.GetProperty("history").GetProperty("files").EnumerateArray());
         });
@@ -40,7 +43,7 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(CorruptViewerSettingsWarnAndKeepViewerUsable), false, (application, automation, window) =>
         {
-            Assert.Equal("{ invalid settings", File.ReadAllText(Path.Combine(_applicationDirectory, "viewer-settings.json")));
+            Assert.Equal("{ invalid settings", File.ReadAllText(Path.Combine(UserSettingsDirectory, "viewer-settings.json")));
             string logPath = Path.Combine(_applicationDirectory, "recovery.log");
             File.WriteAllText(logPath, Entry("Settings failure did not disable viewing"));
             OpenFile(application, automation, window, logPath);
@@ -298,7 +301,7 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
     {
         RunScenario(nameof(ViewerCanReadAndRefreshItsOwnActiveDiagnosticLog), false, (application, automation, window) =>
         {
-            string logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SerilogExplorer", "logs");
+            string logs = Path.Combine(UserSettingsDirectory, "logs");
             string path = Directory.GetFiles(logs, "SerilogExplorer-*.log").OrderByDescending(File.GetLastWriteTimeUtc).First();
             OpenFile(application, automation, window, path);
             Retry.WhileFalse(() => FindElement(window, "CurrentFilePath").Name == path
@@ -378,7 +381,7 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
             timeout: TimeSpan.FromSeconds(10), throwOnTimeout: true);
 
     private void RunScenario(string scenario, bool malformedConfiguration,
-        Action<Application, UIA3Automation, Window>? exercise = null, bool malformedSettings = false)
+        Action<Application, UIA3Automation, Window>? exercise = null, bool malformedSettings = false, Action? beforeStart = null)
     {
         string sourceDirectory = Path.Combine(AppContext.BaseDirectory, "AppUnderTest");
         Assert.True(File.Exists(Path.Combine(sourceDirectory, "SerilogExplorer.exe")),
@@ -403,14 +406,16 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
             }
         }
 
+        Directory.CreateDirectory(UserSettingsDirectory);
         if (malformedConfiguration)
         {
             File.WriteAllText(Path.Combine(_applicationDirectory, "appsettings.json"), "{ invalid json");
         }
         if (malformedSettings)
         {
-            File.WriteAllText(Path.Combine(_applicationDirectory, "viewer-settings.json"), "{ invalid settings");
+            File.WriteAllText(Path.Combine(UserSettingsDirectory, "viewer-settings.json"), "{ invalid settings");
         }
+        beforeStart?.Invoke();
 
         string artifactDirectory = Path.Combine(AppContext.BaseDirectory, "artifacts", "ui-tests",
             scenario + "-" + Guid.NewGuid().ToString("N"));
@@ -418,11 +423,13 @@ public sealed partial class ShellTests(ITestOutputHelper output) : IDisposable
         output.WriteLine("UI artifacts: " + artifactDirectory);
 
         using var automation = new UIA3Automation();
-        using Process? process = Process.Start(new ProcessStartInfo(Path.Combine(_applicationDirectory, "SerilogExplorer.exe"))
+        var startInfo = new ProcessStartInfo(Path.Combine(_applicationDirectory, "SerilogExplorer.exe"))
         {
             WorkingDirectory = _applicationDirectory,
             UseShellExecute = false
-        });
+        };
+        startInfo.Environment["LOCALAPPDATA"] = LocalDataDirectory;
+        using Process? process = Process.Start(startInfo);
         Assert.NotNull(process);
         // FlaUI refreshes and disposes its Process object while finding a window.
         // Keep the original launch handle separate for exit status and cleanup.

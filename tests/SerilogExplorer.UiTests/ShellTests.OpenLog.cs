@@ -23,7 +23,7 @@ public sealed partial class ShellTests
         });
         RunScenario(nameof(OpenLogRestoresTemplateAndHistoryAfterProcessRestart) + "-restart", false, (application, automation, window) =>
         {
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             byte[] before = File.ReadAllBytes(settingsPath);
             Window selection = OpenSelection(application, automation, window);
             FindElement(selection, "RecentLogFiles").AsComboBox().Select(0);
@@ -97,7 +97,7 @@ public sealed partial class ShellTests
     {
         RunScenario(nameof(OpenLogCanCreateAndSelectATemplateInAnEmptyCatalog), false, (application, automation, window) =>
         {
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             JsonNode settings = ReadSettings(settingsPath);
             settings["templates"] = new JsonArray();
             File.WriteAllText(settingsPath, settings.ToJsonString());
@@ -133,7 +133,7 @@ public sealed partial class ShellTests
     {
         RunScenario(nameof(OpenLogOffersExplicitTemporaryTemplatesAndRecoversAfterRepair), false, (application, automation, window) =>
         {
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             string path = Path.Combine(_applicationDirectory, "temporary.log");
             File.WriteAllText(path, Entry("Temporary choice"));
             Window selection = OpenSelection(application, automation, window);
@@ -168,7 +168,7 @@ public sealed partial class ShellTests
     {
         RunScenario(nameof(OpenLogHistoryFailureDoesNotTurnASuccessfulReadIntoAnError), false, (application, automation, window) =>
         {
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             string path = Path.Combine(_applicationDirectory, "history-failure.log");
             File.WriteAllText(path, Entry("Read succeeded"));
             using (var held = new FileStream(settingsPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -195,7 +195,7 @@ public sealed partial class ShellTests
         RunScenario(nameof(OpenLogKeepsMissingRecentFilesAndPreservesTheSnapshot), false, (application, automation, window) =>
         {
             string path = Path.Combine(_applicationDirectory, "missing-recent.log");
-            string settingsPath = Path.Combine(_applicationDirectory, "viewer-settings.json");
+            string settingsPath = Path.Combine(UserSettingsDirectory, "viewer-settings.json");
             File.WriteAllText(path, Entry("Retained after missing recent"));
             OpenFile(application, automation, window, path);
             WaitForStatus(window, "Entries: 1 / 1 | Warnings: 0");

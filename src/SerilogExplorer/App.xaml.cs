@@ -15,14 +15,15 @@ public partial class App : Application
 
         try
         {
-            string logDirectory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SerilogExplorer", "logs");
+            string? localData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+            ApplicationPaths paths = ApplicationPaths.Prepare(AppContext.BaseDirectory,
+                string.IsNullOrWhiteSpace(localData)
+                    ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) : localData);
             Log.Logger = ApplicationLogging.Create(
-                Path.Combine(AppContext.BaseDirectory, "appsettings.json"), logDirectory);
-            Log.ForContext<App>().Information("Application starting. Diagnostic logs: {LogDirectory}", logDirectory);
+                paths.ConfigurationPath, paths.LogDirectory);
+            Log.ForContext<App>().Information("Application starting. Diagnostic logs: {LogDirectory}", paths.LogDirectory);
 
-            ReadingSettingsResult reading = ReadingSettings.Load(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
+            ReadingSettingsResult reading = ReadingSettings.Load(paths.ConfigurationPath);
             foreach (string warning in reading.Warnings)
             {
                 Log.ForContext<App>().Warning("{ReadingWarning}", warning);
@@ -30,7 +31,7 @@ public partial class App : Application
             ReadingPresentation.Apply(Resources, reading.Settings.Resolve(dark: false));
 
             Exception? settingsError = null;
-            var settingsStore = new ViewerSettingsStore(Path.Combine(AppContext.BaseDirectory, "viewer-settings.json"));
+            var settingsStore = new ViewerSettingsStore(paths.ViewerSettingsPath);
             try
             {
                 settingsStore.LoadOrCreate();
