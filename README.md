@@ -1,3 +1,5 @@
+<img src="docs/images/serilogexplorer.png" alt="Serilog Explorer logo" width="128" />
+
 # Serilog Explorer
 
 Serilog Explorer helps you make sense of plain-text Serilog logs on Windows. Open a file, narrow down the entries you care about, and read the full message or exception without changing the original log.
