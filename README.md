@@ -1,6 +1,6 @@
 # Serilog Explorer
 
-A .NET 10 WPF viewer for plain-text Serilog files. Open a file as a snapshot, browse and filter entries in file order, and inspect complete messages, exceptions, raw text, source locations, and parsing warnings. Uses CommunityToolkit MVVM, Material Design in XAML, and Serilog, with xUnit/Moq and FlaUI tests.
+A .NET 10 WPF viewer for plain-text Serilog files. Open a file as a snapshot, browse, filter, and order entries, and inspect complete messages, exceptions, raw text, source locations, and parsing warnings. Uses CommunityToolkit MVVM, Material Design in XAML, and Serilog, with xUnit/Moq and FlaUI tests.
 
 See [the initial plan](initial-start-plan.md) for scope and acceptance criteria.
 
@@ -137,7 +137,7 @@ Choose **Templates…** in the viewer to manage the catalog:
 
 Canceled drafts never change settings. Save/locking/conflict failures retain the draft and show an error; retry a transient failure, or cancel and reload before reapplying an edit that conflicts with another instance. Successful catalog operations update the list immediately. Catalog edits never reread or alter the currently displayed snapshot.
 
-The same editor is available through **Templates…** inside Open Log. Its saved changes refresh the selection choices on return without rereading the displayed log. No format detection or live monitoring is enabled.
+The same editor is available through **Templates…** inside Open Log. Its saved changes refresh the selection choices on return without rereading the displayed log. Format detection is not yet enabled. Auto-refresh remains an independent per-tab choice.
 
 ### Supported template reading
 
