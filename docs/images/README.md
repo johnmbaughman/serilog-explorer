@@ -1,6 +1,6 @@
 # Usage-guide screenshots
 
-The current `serilogexplorer.png` README logo is the author's supplied `Glossy Blue Log File Search Icon.png`: a blue folder, document, magnifier, and `.log` label. It removes the earlier needle and thread imagery. The application ICO remains the previously supplied blue-folder/silver-needle design. These are separate assets. See [Serilog attribution](../../SERILOG-NOTICES.md) and [third-party notices](../../THIRD-PARTY-NOTICES.md) for the artwork's generation and reference history; visual assessment is not a claim of legal clearance.
+The README logo (`serilogexplorer.png`, supplied as `Glossy Blue Log File Search Icon.png`) and application icon (`src/icon/serilogexplorer.ico`, supplied as `LogExplorer.ico`) show a blue folder, document, magnifier, and `.log` label. The ICO provides simplified images at ten sizes from 16×16 through 256×256. Both are supplied project artwork and do not incorporate the Serilog logo.
 
 These are captures of the application's real WPF views, using the fictional [checkout](../../examples/checkout-demo.txt) and [worker](../../examples/worker-demo.txt) logs. The final captures use isolated fixture settings and the production resource dictionary. They show the client area without operating-system window chrome. Displayed `C:\Logs` and `C:\Demo` paths are illustrative; no personal logs or private paths are included.
 

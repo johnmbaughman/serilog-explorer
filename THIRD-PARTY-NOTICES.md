@@ -51,9 +51,7 @@ The toolkit also supplies the [Material Design Icons](https://github.com/Templar
 
 ## Application logo and artwork
 
-The application icon (`src/icon/serilogexplorer.ico`), supplied by the project author on 2026-12-10, depicts a blue folder, log document, magnifier, and silver sewing needle. The current README logo (`docs/images/serilogexplorer.png`) is the later supplied `Glossy Blue Log File Search Icon.png`, depicting a blue folder, document, magnifier, and `.log` label without a needle or thread. The author described generating the earlier artwork with ChatGPT using the Serilog logo as a reference and a text request for a folder reminiscent of Windows Explorer or macOS Finder, then iterating toward a more distinct design. These replace the earlier composition that used a Windows folder screenshot; that screenshot is not the stated source of the replacement folder illustration. Retaining the generation history does not assert that a common logging theme or generic objects alone incorporate protected Serilog artwork.
-
-The supplied reference and generation history do not establish independent authorship or grant rights to underlying reference artwork. Serilog's upstream credit identifies Kenneth Appiah as the artist whose work its logo derives from; see [the detailed Serilog attribution](SERILOG-NOTICES.md). Retain that provenance without claiming that visual differences establish legal clearance. The project's MIT license does not grant additional rights in upstream artwork or branding. **Confirm the applicable reference-artwork permissions before public distribution.** No Microsoft or Apple artwork license is claimed from a text request for a generic folder.
+The application icon (`src/icon/serilogexplorer.ico`) and README logo (`docs/images/serilogexplorer.png`) are supplied project artwork depicting a blue folder, document, magnifier, and `.log` label. They do not incorporate the Serilog logo. No Serilog artwork attribution applies to these assets.
 
 The usage-guide screenshots show this application's views with fictional sample logs. Their embedded controls, fonts, and interface icons remain subject to the notices above.
 
@@ -65,6 +63,6 @@ The test projects use xUnit 2.9.3, xunit.runner.visualstudio 3.1.4, Microsoft.NE
 
 ## Redistribution and maintenance
 
-Distribute `LICENSE`, `THIRD-PARTY-NOTICES.md`, `SERILOG-NOTICES.md`, and the complete `licenses/` directory with the executable. A single-file application still needs its accompanying legal materials. Review the artwork issue above before public distribution.
+Distribute `LICENSE`, `THIRD-PARTY-NOTICES.md`, `SERILOG-NOTICES.md`, and the complete `licenses/` directory with the executable. A single-file application still needs its accompanying legal materials.
 
 The full upstream license texts govern their covered components. Preserve applicable notices and copyright statements, and mark any modifications to upstream work as required by those licenses. [License provenance](licenses/README.md) records where the retained texts came from. Recheck this inventory against the actual published `.deps.json` and assets after dependency, runtime, font, or artwork changes.

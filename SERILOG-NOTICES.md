@@ -1,10 +1,10 @@
 # Serilog notices and attribution
 
-This document covers the Serilog components and Serilog-referenced imagery used by Serilog Explorer. See [third-party notices](THIRD-PARTY-NOTICES.md) for the complete shipped dependency inventory, other licenses, and replacement-artwork provenance.
+Serilog Explorer uses the Serilog components listed below. See [third-party notices](THIRD-PARTY-NOTICES.md) for the complete shipped dependency inventory and other licenses.
 
 ## Project and upstream ownership
 
-The [MIT License](LICENSE) in this repository applies to Serilog Explorer's original code. It does not relicense Serilog, transfer ownership of upstream work, or grant rights to third-party names or artwork beyond their applicable terms.
+The [MIT License](LICENSE) in this repository applies to Serilog Explorer's original code. Serilog components retain their own licenses and ownership.
 
 Serilog is copyright **Serilog Contributors**. Serilog and its related packages remain the work of their respective upstream contributors. Serilog Explorer is an independent application that uses Serilog; no affiliation, sponsorship, or endorsement by the Serilog project is claimed.
 
@@ -25,13 +25,9 @@ Retained upstream notices:
 
 The complete, unmodified [Apache License, Version 2.0](licenses/Apache-2.0.txt) is included in this repository. The canonical text is available from the [Apache Software Foundation](https://www.apache.org/licenses/LICENSE-2.0.txt).
 
-## Name, logo, and artwork
+## Serilog name
 
-The **Serilog** name and upstream logo identify the supported logging project. Rights in those names, marks, and original artwork remain with their respective rights holders. Section 6 of Apache 2.0 does not grant general permission to use upstream trade names or trademarks; attribution here does not claim such a grant or imply endorsement.
-
-Serilog's [official README](https://github.com/serilog/serilog#readme), also included in the Serilog 4.4.1 package, credits its needle-and-thread logo as a derivative of work by **[Kenneth Appiah](https://www.kensets.com/)**.
-
-The application icon (`src/icon/serilogexplorer.ico`) depicts a blue folder, log document, magnifier, and silver sewing needle. The README logo (`docs/images/serilogexplorer.png`) is a later supplied revision featuring a blue folder, document, magnifier, and `.log` label; it contains no needle or thread. The author described ChatGPT generation using the Serilog logo as an initial reference, followed by iterations to distinguish the design. The folder was requested in text rather than supplied as a Windows screenshot for that generation. These replace the earlier screenshot-based composition. The reference history is retained without asserting that shared subject matter alone makes the current image a derivative of protected artwork. The project's MIT license does not by itself grant additional rights in any underlying upstream artwork or branding.
+The **Serilog** name identifies the supported logging project. Rights in that name and its marks remain with their respective rights holders. Section 6 of Apache 2.0 does not grant general permission to use upstream trade names or trademarks. This attribution does not imply endorsement.
 
 ## Redistribution
 

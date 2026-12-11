@@ -1,6 +1,6 @@
 # License text provenance
 
-These files retain upstream text without editing. Serilog Explorer's own license is [../LICENSE](../LICENSE). This directory supplements [the component inventory](../THIRD-PARTY-NOTICES.md), including its artwork permission issue.
+These files retain upstream text without editing. Serilog Explorer's own license is [../LICENSE](../LICENSE). This directory supplements [the component inventory](../THIRD-PARTY-NOTICES.md).
 
 | Retained file | Source |
 | --- | --- |
